@@ -50,6 +50,13 @@ MEMORY_STORAGE="${PRIMEHEAD_MEMORY_STORAGE:-project}"   # project | user | globa
 # proxy's cwd is wherever the wrapper happened to be launched from.
 MEMORY_DB="${PRIMEHEAD_MEMORY_DB:-$HOME/.headroom/memory.db}"
 
+# The `coding` savings profile names these three, but their consumers read the
+# environment directly, so the profile alone leaves them off ("a profile can
+# still be half-applied", agent_savings.py:328). All three are cache-safe.
+DEDUPE="${PRIMEHEAD_DEDUPE:-1}"                     # cross-turn dedup, prefix-monotonic
+LOSSLESS_THEN_LOSSY="${PRIMEHEAD_LOSSLESS_THEN_LOSSY:-1}"  # lossy on the folded remainder
+PROTECT_READS="${PRIMEHEAD_PROTECT_READS:-1}"       # never lossy-compress a file read
+
 STATE_DIR="${PRIMEHEAD_STATE_DIR:-${XDG_STATE_HOME:-$HOME/.local/state}/primehead}"
 # Shared with claudehead on purpose: one proxy per port, one memory home.
 PROXY_CWD="${HEADROOM_WORKSPACE:-${XDG_STATE_HOME:-$HOME/.local/state}/headroom/workspace}"
@@ -226,9 +233,24 @@ build_proxy_args() {
   fi
 }
 
+# Env for a proxy we start. AGENT_TYPE picks the learn writer; an unknown type
+# falls back to whatever plugin autodetects first, so pin it. The three
+# HEADROOM_* switches complete the coding profile.
+proxy_env=()
+build_proxy_env() {
+  proxy_env=(
+    HEADROOM_AGENT_TYPE=claude
+    HEADROOM_STACK=wrap_prime-agent
+    HEADROOM_DEDUPE="$DEDUPE"
+    HEADROOM_LOSSLESS_THEN_LOSSY="$LOSSLESS_THEN_LOSSY"
+    HEADROOM_PROTECT_READS="$PROTECT_READS"
+  )
+}
+
 start_proxy() {
   mkdir -p "$STATE_DIR" "$PROXY_CWD"
   build_proxy_args
+  build_proxy_env
   log "starting headroom proxy on port $PORT ${C_DIM}(log: $LOG_FILE)${C_OFF}"
   printf '\n===== primehead %s: proxy start %s =====\n' \
     "$PRIMEHEAD_VERSION" "$(date -u '+%Y-%m-%dT%H:%M:%SZ')" >>"$LOG_FILE" 2>/dev/null
@@ -241,11 +263,7 @@ start_proxy() {
   # the request, and that fallback must not land inside a repo.
   (
     cd "$PROXY_CWD" || exit 1
-    # AGENT_TYPE picks the learn writer. "claude" is deliberate even here: an
-    # unknown type falls back to whatever plugin autodetects first, and Prime
-    # Agent reads CLAUDE.md / CLAUDE.local.md anyway. STACK keeps attribution.
-    HEADROOM_AGENT_TYPE="claude" HEADROOM_STACK="wrap_prime-agent" \
-      exec nohup "$HEADROOM_BIN" "${proxy_args[@]}" >>"$LOG_FILE" 2>&1
+    exec nohup env "${proxy_env[@]}" "$HEADROOM_BIN" "${proxy_args[@]}" >>"$LOG_FILE" 2>&1
   ) &
   local pid=$!
   printf '%s\n' "$pid" >"$PID_FILE"
@@ -323,7 +341,9 @@ print_status() {
       printf 'decision    start a proxy, then headroom if it turns healthy\n' ;;
   esac
   build_proxy_args
+  build_proxy_env
   printf 'start args  %s\n' "${proxy_args[*]}"
+  printf 'start env   %s\n' "${proxy_env[*]}"
   if [ "$PROBE_STATE" = "healthy" ] || [ "$PROBE_STATE" = "starting" ]; then
     printf 'live feats  %s\n' "$(live_features)"
   fi

@@ -136,3 +136,16 @@ how many sightings persist a pattern (default 5), and `PRIMEHEAD_PROXY_ARGS` for
 Learn writes `<repo>/CLAUDE.local.md` in every project Claude Code has opened, and strips an older
 Headroom block from a team-shared `CLAUDE.md` if it finds one. Check `git status` after the first
 flush. The first memory operation downloads an ~86 MB ONNX embedder into `~/.cache/huggingface/hub`.
+
+### Compression posture
+
+`PRIMEHEAD_DEDUPE`, `PRIMEHEAD_LOSSLESS_THEN_LOSSY`, and `PRIMEHEAD_PROTECT_READS` default to `1` and are **pinned, not
+enabled**: the `coding` profile already seeds all three at proxy startup
+(`seed_proxy_env_defaults()`, `server.py:5501`). Pinning matters only because seeding uses
+`setdefault`, so a stale export in `~/.zshrc` would otherwise win — `server.py:1841` documents that
+failure. To check the resolved posture, read the `Savings profile:` banner in
+`~/.headroom/logs/proxy.log`; `ps eww` shows only the launch env and will not show seeded values.
+
+Do **not** switch to `HEADROOM_MODE=token`. The `/stats` tip that suggests it fires on a bare
+"more than 10 prefix-frozen requests" threshold. Compression must save >90% of the frozen prefix to
+beat Anthropic's 90% cache read discount, and the measured average here is ~3%.
