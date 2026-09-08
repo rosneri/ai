@@ -149,3 +149,14 @@ failure. To check the resolved posture, read the `Savings profile:` banner in
 Do **not** switch to `HEADROOM_MODE=token`. The `/stats` tip that suggests it fires on a bare
 "more than 10 prefix-frozen requests" threshold. Compression must save >90% of the frozen prefix to
 beat Anthropic's 90% cache read discount, and the measured average here is ~3%.
+
+`PRIMEHEAD_COLD_RECOMPACT=1` (default) sets `HEADROOM_COLD_RECOMPACT`, which no profile sets. It fires only
+when the prompt cache has provably lapsed (idle past the request's real TTL plus a 60s margin), where
+the byte-identical splice would be preserving a dead cache; the recompaction is lossless in cache mode
+and re-caches byte-stable. `headroom audit-reads` here shows 26 such gaps across 11 of 28 sessions.
+
+`HEADROOM_TARGET_RATIO` is deliberately left unset. It does not recover the router's `ratio_too_high`
+rejections — `min_ratio` is `1.0` at every pressure ("accept ANY real shrink"), so those are attempts
+that did not shrink at all, not threshold rejections. The flag only pins the Kompress keep-ratio,
+making text compression more lossy, for a small share of total savings. Use `PRIMEHEAD_PROXY_ARGS` to
+measure it rather than adopting it.
