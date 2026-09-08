@@ -55,6 +55,10 @@ MEMORY_DB="${CLAUDEHEAD_MEMORY_DB:-$HOME/.headroom/memory.db}"
 DEDUPE="${CLAUDEHEAD_DEDUPE:-1}"                     # cross-turn dedup, prefix-monotonic
 LOSSLESS_THEN_LOSSY="${CLAUDEHEAD_LOSSLESS_THEN_LOSSY:-1}"  # lossy on the folded remainder
 PROTECT_READS="${CLAUDEHEAD_PROTECT_READS:-1}"       # never lossy-compress a file read
+# Not part of any profile. Fires only when the prompt cache has provably lapsed
+# (idle > TTL + 60s margin), where the byte-identical splice preserves a dead
+# cache. Lossless in cache mode, and the result re-caches byte-stable.
+COLD_RECOMPACT="${CLAUDEHEAD_COLD_RECOMPACT:-1}"     # recompact a cold prefix
 
 STATE_DIR="${CLAUDEHEAD_STATE_DIR:-${XDG_STATE_HOME:-$HOME/.local/state}/claudehead}"
 # Shared with primehead on purpose: one proxy per port, one memory home.
@@ -239,6 +243,7 @@ build_proxy_env() {
     HEADROOM_DEDUPE="$DEDUPE"
     HEADROOM_LOSSLESS_THEN_LOSSY="$LOSSLESS_THEN_LOSSY"
     HEADROOM_PROTECT_READS="$PROTECT_READS"
+    HEADROOM_COLD_RECOMPACT="$COLD_RECOMPACT"
   )
 }
 
