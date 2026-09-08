@@ -30,7 +30,29 @@ PROVIDERS="${PRIMEHEAD_PROVIDERS:-anthropic}"     # providers to re-point
 QUIET="${PRIMEHEAD_QUIET:-0}"
 NO_START="${PRIMEHEAD_NO_START:-0}"               # 1 => only reuse a running proxy
 
+# Proxy features, applied only to a proxy this wrapper starts. --learn implies
+# --memory. Memory defaults to one SQLite DB per workspace under
+# <project>/.headroom/, and learn writes patterns into agent-native memory
+# files (AGENTS.md, MEMORY.md), so both leave traces inside your repos.
+MEMORY="${PRIMEHEAD_MEMORY:-1}"                   # 1 => --memory
+LEARN="${PRIMEHEAD_LEARN:-1}"                     # 1 => --learn (implies --memory)
+# Off by default: Anthropic rejects injected tools on subscription/OAuth
+# credentials ("only authorized for use with Claude Code", streaming.py:1629),
+# and on streaming turns a memory_save tool_use reaches the client unanswered.
+MEMORY_TOOLS="${PRIMEHEAD_MEMORY_TOOLS:-0}"       # 0 => --no-memory-tools
+# Cache mode skips retrieved-memory context injection entirely, but still pays
+# the embed+vector search and discards it, so this is off by default. Turn it on
+# only together with --mode token via PRIMEHEAD_PROXY_ARGS.
+MEMORY_CONTEXT="${PRIMEHEAD_MEMORY_CONTEXT:-0}"   # 0 => --no-memory-context
+MIN_EVIDENCE="${PRIMEHEAD_MIN_EVIDENCE:-5}"       # patterns persisted after N sightings
+MEMORY_STORAGE="${PRIMEHEAD_MEMORY_STORAGE:-project}"   # project | user | global
+# Explicit, because headroom defaults this to {cwd}/.headroom/memory.db and the
+# proxy's cwd is wherever the wrapper happened to be launched from.
+MEMORY_DB="${PRIMEHEAD_MEMORY_DB:-$HOME/.headroom/memory.db}"
+
 STATE_DIR="${PRIMEHEAD_STATE_DIR:-${XDG_STATE_HOME:-$HOME/.local/state}/primehead}"
+# Shared with claudehead on purpose: one proxy per port, one memory home.
+PROXY_CWD="${HEADROOM_WORKSPACE:-${XDG_STATE_HOME:-$HOME/.local/state}/headroom/workspace}"
 
 # Resolve the shipped extension relative to the real script, through symlinks.
 SELF="${BASH_SOURCE[0]}"
@@ -184,8 +206,29 @@ if [ -z "$HEADROOM_BIN" ]; then
 fi
 
 # ------------------------------------------------------------ proxy control ----
+# Flags for a proxy we start ourselves. A reused proxy keeps whatever it was
+# started with, which is why --primehead-status reports its live feature state.
+proxy_args=()
+build_proxy_args() {
+  proxy_args=(proxy --port "$PORT" --host "$HOST")
+  [ "$MEMORY" = "1" ] && proxy_args+=(--memory)
+  [ "$LEARN" = "1" ] && proxy_args+=(--learn)
+  [ "$MEMORY_TOOLS" = "0" ] && proxy_args+=(--no-memory-tools)
+  [ "$MEMORY_CONTEXT" = "0" ] && proxy_args+=(--no-memory-context)
+  [ -n "$MIN_EVIDENCE" ] && proxy_args+=(--min-evidence "$MIN_EVIDENCE")
+  [ -n "$MEMORY_STORAGE" ] && proxy_args+=(--memory-storage "$MEMORY_STORAGE")
+  [ -n "$MEMORY_DB" ] && proxy_args+=(--memory-db-path "$MEMORY_DB")
+  if [ -n "${PRIMEHEAD_PROXY_ARGS:-}" ]; then
+    # Deliberate word splitting: PRIMEHEAD_PROXY_ARGS is a flag string.
+    # shellcheck disable=SC2206
+    local extra=(${PRIMEHEAD_PROXY_ARGS})
+    proxy_args+=("${extra[@]}")
+  fi
+}
+
 start_proxy() {
-  mkdir -p "$STATE_DIR"
+  mkdir -p "$STATE_DIR" "$PROXY_CWD"
+  build_proxy_args
   log "starting headroom proxy on port $PORT ${C_DIM}(log: $LOG_FILE)${C_OFF}"
   printf '\n===== primehead %s: proxy start %s =====\n' \
     "$PRIMEHEAD_VERSION" "$(date -u '+%Y-%m-%dT%H:%M:%SZ')" >>"$LOG_FILE" 2>/dev/null
@@ -193,8 +236,17 @@ start_proxy() {
   # Detached on purpose: the proxy outlives this session so the next primehead
   # reuses a warm one instead of paying startup again (~20s cold, ~0.2s warm).
   # HEADROOM_AGENT_TYPE/HEADROOM_STACK only label traffic for headroom's stats.
-  HEADROOM_AGENT_TYPE="prime-agent" HEADROOM_STACK="wrap_prime-agent" \
-    nohup "$HEADROOM_BIN" proxy --port "$PORT" --host "$HOST" >>"$LOG_FILE" 2>&1 &
+  # Started from PROXY_CWD, not the caller's directory: with --memory, headroom
+  # falls back to <cwd>/.headroom/*.db whenever it cannot resolve a project from
+  # the request, and that fallback must not land inside a repo.
+  (
+    cd "$PROXY_CWD" || exit 1
+    # AGENT_TYPE picks the learn writer. "claude" is deliberate even here: an
+    # unknown type falls back to whatever plugin autodetects first, and Prime
+    # Agent reads CLAUDE.md / CLAUDE.local.md anyway. STACK keeps attribution.
+    HEADROOM_AGENT_TYPE="claude" HEADROOM_STACK="wrap_prime-agent" \
+      exec nohup "$HEADROOM_BIN" "${proxy_args[@]}" >>"$LOG_FILE" 2>&1
+  ) &
   local pid=$!
   printf '%s\n' "$pid" >"$PID_FILE"
   disown "$pid" 2>/dev/null || true
@@ -223,6 +275,19 @@ stop_proxy() {
 }
 
 # ------------------------------------------------------------------ actions ----
+# Feature state of the proxy actually answering, not of the flags we would pass.
+# /health carries the config block only for loopback callers, which we are.
+live_features() {
+  local body
+  [ -n "$JQ" ] || { printf 'unknown (install jq)'; return; }
+  body="$(curl -sS --max-time "$PROBE_TIMEOUT" "$BASE/health" 2>/dev/null)" || {
+    printf 'unknown'; return
+  }
+  printf '%s' "$body" | "$JQ" -r \
+    '.config | "memory=\(.memory) learn=\(.learn) code_graph=\(.code_graph) mode=\(.savings_profile)"' \
+    2>/dev/null || printf 'unknown'
+}
+
 print_status() {
   printf 'primehead   %s\n' "$PRIMEHEAD_VERSION"
   printf 'probe       %s{/readyz,/health}\n' "$BASE"
@@ -257,6 +322,11 @@ print_status() {
       printf 'proxy       %snot running%s — %s\n' "$C_DIM" "$C_OFF" "$PROBE_REASON"
       printf 'decision    start a proxy, then headroom if it turns healthy\n' ;;
   esac
+  build_proxy_args
+  printf 'start args  %s\n' "${proxy_args[*]}"
+  if [ "$PROBE_STATE" = "healthy" ] || [ "$PROBE_STATE" = "starting" ]; then
+    printf 'live feats  %s\n' "$(live_features)"
+  fi
   [ -f "$PID_FILE" ] && printf 'pidfile     %s (pid %s)\n' "$PID_FILE" "$(cat "$PID_FILE" 2>/dev/null)"
   printf 'log         %s\n' "$LOG_FILE"
 }

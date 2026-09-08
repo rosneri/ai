@@ -112,3 +112,27 @@ OpenAI-compatible SDKs append `/chat/completions` to a `/v1` base. The extension
   user-agent and `claude-code-*` beta headers on the OAuth path. Cosmetic, and it means the requests
   get Headroom's tuned coding profile instead of an unknown-agent default.
 - **Nothing durable is written**: no `models.json`, no global extension, no MCP registration.
+
+## Memory and learn
+
+A proxy started by these wrappers runs `--memory --learn --no-memory-tools --no-memory-context`.
+Both features are proxy-side, so they apply only to a proxy the wrapper started: `--primehead-status`
+prints `start args` (what we would pass) beside `live feats` (what the running proxy has). A mismatch
+means the proxy predates the flags — restart it with `--primehead-stop`.
+
+What that combination actually does in `--mode cache`, which is the default:
+
+| Piece                     | State  | Why                                                            |
+| ------------------------- | ------ | -------------------------------------------------------------- |
+| Traffic learning          | active | Not gated by cache mode or by the tool flags                   |
+| Pattern storage (SQLite)  | active | `~/.headroom/memory.db`, one DB per resolved project           |
+| `memory_save` / `_search` | off    | Rejected on subscription auth; unanswerable on streaming turns |
+| Retrieved-context inject  | off    | Hard-skipped in cache mode anyway (`anthropic.py:2586`)        |
+
+Set `PRIMEHEAD_MEMORY_TOOLS=1` to opt into the tools on an API key, `PRIMEHEAD_MEMORY_CONTEXT=1` only together
+with `--mode token`, `PRIMEHEAD_MEMORY=0` / `PRIMEHEAD_LEARN=0` to turn either off, `PRIMEHEAD_MIN_EVIDENCE` to change
+how many sightings persist a pattern (default 5), and `PRIMEHEAD_PROXY_ARGS` for any other proxy flag.
+
+Learn writes `<repo>/CLAUDE.local.md` in every project Claude Code has opened, and strips an older
+Headroom block from a team-shared `CLAUDE.md` if it finds one. Check `git status` after the first
+flush. The first memory operation downloads an ~86 MB ONNX embedder into `~/.cache/huggingface/hub`.
