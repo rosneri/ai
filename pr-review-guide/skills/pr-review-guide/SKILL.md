@@ -91,7 +91,8 @@ snippet of the most telling lines. Every file named anywhere in the guide is a l
 
 ## Step 4 — Explain what matters
 
-Write 3–8 items, most important first. Each has a kind, **2–4 short bullets** (under ~15 words: what changed, why it matters, what to
+Write 3–8 items ordered by severity: all High first, then Medium, then Low (the page also sorts
+by the severity chip). Apply the same order to risks and the impact table. Each has a kind, **2–4 short bullets** (under ~15 words: what changed, why it matters, what to
 check) that carry the message at a glance, the plain-language explanation as a secondary
 **Details** paragraph, a **code snippet** (3–12 lines, verbatim, trimmed to the relevant lines, never
 paraphrased), a file link with line number, and a small visual (see below):

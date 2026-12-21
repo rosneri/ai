@@ -518,6 +518,9 @@
           Unaffected section: when a whole section is "Not affected by this PR", keep its slot and add the
                    attribute data-na to its <details class="sec" ...> tag; the page moves it into the
                    collapsed "Not affected by this PR" group at the end and out of the main contents order.
+          Order:   the page sorts cards and rows by severity chip (High, Medium, Low, Info); a
+                   data-severity="high|medium|low|info" attribute on the card or row overrides the chip.
+                   Still write them in severity order.
           Chips:   <span class="chip high|medium|low|info">High</span>   (importance or risk level)
           Matter:  <div class="card"> (add class "process" for Process items)
                      <h4><span class="chip high">High</span> Kind: title</h4>
@@ -644,6 +647,42 @@
         function isDark() {
           return root.dataset.theme !== "light";
         }
+
+        /* Severity order: High, Medium, Low, Info, whatever order the agent wrote. Stable. */
+        var RANK = { high: 0, medium: 1, low: 2, info: 3 };
+        function sev(el) {
+          var v = el.dataset.severity;
+          if (!v) {
+            var c = el.querySelector(".chip");
+            v = c && (c.className.match(/\b(high|medium|low|info)\b/) || [])[1];
+          }
+          return v in RANK ? RANK[v] : 4;
+        }
+        function sortSeverity(items) {
+          if (items.length < 2) return;
+          var mark = document.createComment(""),
+            parent = items[0].parentNode;
+          parent.insertBefore(mark, items[0]);
+          items
+            .map(function (el, i) {
+              return { el: el, i: i, r: sev(el) };
+            })
+            .sort(function (a, b) {
+              return a.r - b.r || a.i - b.i;
+            })
+            .forEach(function (x) {
+              parent.insertBefore(x.el, mark);
+            });
+          parent.removeChild(mark);
+        }
+        [
+          "#matters > .card",
+          "#risks > .card",
+          "#impact table tr:not(:first-child)",
+          "#impact p.jump",
+        ].forEach(function (q) {
+          sortSeverity([].slice.call(document.querySelectorAll(q)));
+        });
 
         /* Sections marked data-na move to the collapsed group at the bottom. */
         var naGroup = document.getElementById("notaffected");
