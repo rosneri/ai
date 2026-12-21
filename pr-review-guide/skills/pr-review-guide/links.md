@@ -46,3 +46,17 @@ temporal items have no clickable target of their own, so list them under the dia
 (`data-label="visible text"` instead for sequence-diagram actors and notes). The page overlays a
 ⋯ button on that node with a popover of the same links; the line stays as the no-JS and print fallback; table rows get the buttons in the Go
 to column. A file with no Files row gets only **Open file**.
+
+## Ticket workspace link
+
+Set `WORKSPACE_FILE` to the absolute path of `<ticket folder>/<folder name>.code-workspace` (for
+example `/Users/me/Developer/tickets/DEV-1-slug/DEV-1-slug.code-workspace`). It starts with `/`.
+
+- Check that the file exists. If it does not, fill `{{WORKSPACE_LINK}}` with an empty string.
+- Check that the workspace includes `plan`, `reviews` and the repo worktrees. Say so in the header
+  if a folder is missing.
+- Fill `{{WORKSPACE_LINK}}` with `<a class="btn" href="EDITOR_BASE + WORKSPACE_FILE">Open ticket workspace</a>`
+  and the note "Open the workspace first, then file links open inside it".
+- Use the chosen `EDITOR_BASE`, for example `cursor://file`. One slash after `file`.
+- File links keep the form `EDITOR_BASE + ABS_PATH + :LINE`. When the workspace window is open,
+  they reuse that window.

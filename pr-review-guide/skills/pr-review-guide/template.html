@@ -134,6 +134,41 @@
       #impact th:nth-child(2) {
         min-width: 24ch;
       }
+      .ws:empty {
+        display: none;
+      }
+      .ws {
+        margin-top: 6px;
+      }
+      #impact table {
+        width: 100%;
+      }
+      /* Code in a cell never widens the table: it takes the cell width and scrolls inside it. */
+      #impact table td .snipwrap,
+      #impact table td .dview {
+        width: 0;
+        min-width: 100%;
+        max-width: 100%;
+        overflow-x: auto;
+      }
+      #impact table td .d2h-wrapper {
+        max-width: 100%;
+      }
+      #impact table th {
+        white-space: normal;
+      }
+      #impact table th:nth-child(4) {
+        min-width: 28ch;
+      }
+      #impact table th:nth-child(5) {
+        min-width: 22ch;
+      }
+      @media (max-width: 1200px) {
+        #impact table {
+          display: block;
+          overflow-x: auto;
+        }
+      }
       td ul {
         margin: 0;
         padding-left: 16px;
@@ -881,6 +916,7 @@
         <div class="meta">
           {{PR_REF}} · {{LINK_MODE}} · {{BASE}} ← {{HEAD}} · reviewed at {{SHA}}
         </div>
+        <div class="meta ws">{{WORKSPACE_LINK}}</div>
 
         <!--
           CONTENT SLOTS. Fill the {{PLACEHOLDERS}}; do not redesign the page.
@@ -899,6 +935,9 @@
                    into bullets by the page, but write bullets yourself.
           Table cells: Affects, Why it is risky, and Why cells can hold plain text or a compact list:
                    <td><ul><li>Direct: <code>name</code></li><li>Indirect: <code>name</code></li></ul></td>
+          Workspace: {{WORKSPACE_LINK}} = <a class="btn" href="{{EDITOR_BASE}}{{WORKSPACE_FILE}}">Open ticket workspace</a>
+                   <span class="note">Open the workspace first, then file links open inside it.</span>
+                   Empty string when the .code-workspace file does not exist. See links.md.
           Chips:   <span class="chip high|medium|low|info">High</span>   (importance or risk level)
           Matter:  <div class="card"> (add class "process" for Process items)
                      <h4><span class="chip high">High</span> Kind: title</h4>
