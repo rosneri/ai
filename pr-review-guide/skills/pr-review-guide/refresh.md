@@ -20,6 +20,8 @@ python3 refresh.py PATH
   Suggestions slot when those are missing.
 - Adds the Human / Detailed shell. If the guide has no Lesson or Story steps,
   the page stays in Detailed until the guide is regenerated.
+- Adds an empty Technical path when that walk is missing. The Technical button
+  stays hidden until the guide has Technical steps.
 - Removes diffs and snippets from the impact table **Go to** cells. Open file and
   Review stay.
 - Writes `file.html.bak` unless `--no-backup`. `--dry-run` lists files only.

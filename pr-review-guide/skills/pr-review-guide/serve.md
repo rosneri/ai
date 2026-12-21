@@ -10,15 +10,21 @@ python3 serve.py PATH
 
 `PATH` is the guide file that was just written. The printed URL opens that guide.
 The catalog itself is `http://127.0.0.1:8765/`.
+Agents should read `http://127.0.0.1:8765/?format=md`. A guide's markdown
+view is its URL with `?format=md`. That view keeps the lesson, Mermaid
+diagrams, tables, and snippets. Links to other guides in that view also
+use `?format=md`. If the catalog is down, start it first.
 
 The catalog lists guides from `~/pr-review-guides/` and
-`~/Developer/tickets/*/reviews/`, newest first. Search matches title, ticket,
-file name, and the guide header. A new HTML file in those folders appears
-without a restart.
+`~/Developer/tickets/*/reviews/`, newest first. Reviews that belong to the
+same ticket are listed under that one item. Older copies of the same
+review sit under that review, newest first, collapsed until opened.
+Search matches title, ticket, file name, and the guide header. A new HTML
+file in those folders appears without a restart.
 
-The page has two copy prompts. The user replaces `WHAT` before pasting:
+The page has copy buttons for two prompts. The user replaces `WHAT` before pasting:
 
-- New review: `Write a review guide for:`
+- New review: one button copies `Write a review guide for:`
 - Re-review, on each existing guide: keep that guide, cover only what is new
   unless they ask to redo it from scratch, then `What I want reviewed:`
 
@@ -27,6 +33,7 @@ The page has two copy prompts. The user replaces `WHAT` before pasting:
 - Reuses a catalog that is already running. Otherwise it closes an earlier
   guide preview and binds the same port.
 - Injects a reload script and an All reviews link. The file on disk stays unchanged.
+- Rewrites links to other local guides to `/g/<id>`, and keeps the fragment. A sibling file name such as `guide-empanda-backend-3318.html#suggestions` then opens that guide.
 - Reloads an open guide when that file changes. The catalog list updates when
   a review is added or changed.
 - Stops after 30 minutes. `--minutes` overrides that.
