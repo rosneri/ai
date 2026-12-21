@@ -451,6 +451,22 @@
           <summary>Modules involved</summary>
           {{DIAGRAM_MODULES}}
         </section>
+        <section id="impact" open>
+          <summary>Change impact and risk</summary>
+          <!-- {{DIAGRAM_IMPACT}}: blast-radius flowchart, then the table below, one row per modified thing -->
+          {{DIAGRAM_IMPACT}}
+          <table>
+            <tr>
+              <th>Changed</th>
+              <th>Affects (direct / indirect)</th>
+              <th>Risk</th>
+              <th>Note and snippet</th>
+            </tr>
+            {{IMPACT_ROWS}}
+          </table>
+          <h3>Temporal coupling</h3>
+          {{DIAGRAM_TEMPORAL}}
+        </section>
         <section id="api" open>
           <summary>API endpoints</summary>
           {{API_TABLE}}
