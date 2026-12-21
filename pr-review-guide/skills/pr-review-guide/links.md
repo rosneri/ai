@@ -34,3 +34,13 @@ Before rendering, check that every linked path exists on disk (`test -f`). For a
 or when there is no local clone, link to GitHub instead:
 `https://github.com/<owner>/<repo>/blob/<head-sha>/<path>#L<line>`, and note in the header which
 links are GitHub links.
+
+## Go-to buttons in Change impact and risk
+
+Every item there (each blast-radius graph node, each table row, each temporal-coupling item) gets
+an **Open file** button (editor link at the coupling point, same path check and GitHub fallback as
+above) and, when the file has a row in the Files section, a **Review** button linking to that
+row's id `f-<slug>` (path lowercased, non-alphanumeric runs replaced by `-`). Graph nodes and
+temporal items have no clickable target of their own, so list them under the diagram as
+`<p class="jump"><b>Name</b> <span class="acts">…</span></p>`; table rows get the buttons in the Go
+to column. A file with no Files row gets only **Open file**.

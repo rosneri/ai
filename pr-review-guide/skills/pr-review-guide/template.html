@@ -182,6 +182,40 @@
         font-size: 15px;
         color: var(--mute);
       }
+      .btn {
+        display: inline-block;
+        font-size: 12px;
+        border: 1px solid var(--line);
+        border-radius: 6px;
+        padding: 1px 8px;
+        margin-right: 4px;
+        color: var(--accent);
+        background: var(--card);
+        text-decoration: none;
+        white-space: nowrap;
+      }
+      .btn:hover {
+        border-color: var(--accent);
+      }
+      p.jump {
+        margin: 4px 0;
+        font-size: 13px;
+      }
+      p.jump b {
+        display: inline-block;
+        min-width: 10em;
+      }
+      tr.flash td {
+        animation: flash 1.6s ease-out;
+      }
+      @keyframes flash {
+        from {
+          background: var(--med);
+        }
+        to {
+          background: transparent;
+        }
+      }
       ul.pts {
         margin: 0 0 8px;
         padding-left: 20px;
@@ -506,7 +540,13 @@
                    Copy buttons and syntax colors are added automatically.
           Diagram: <pre class="mermaid">SRC</pre><details class="src"><summary>Diagram source</summary><pre>SRC</pre></details><p class="note">note</p>
                    Unaffected: <p class="na">Not affected by this PR.</p>
-          File row: <tr><td><a class="file" href="{{EDITOR_BASE}}{{ABS_PATH}}:1">path</a></td><td>why</td><td>look for</td></tr>
+          File row: <tr id="f-SLUG"><td><a class="file" href="{{EDITOR_BASE}}{{ABS_PATH}}:1">path</a></td><td>why</td><td>look for</td></tr>
+                   (SLUG = the path lowercased with every non-alphanumeric run replaced by "-"; every file row has this id)
+          Actions: every item in Change impact and risk (each graph node, each table row, each temporal item) has
+                   <span class="acts"><a class="btn" href="{{EDITOR_BASE}}{{ABS_PATH}}:LINE">Open file</a><a class="btn" href="#f-SLUG">Review</a></span>
+                   "Open file" = editor link at the coupling point (GitHub link if the path is missing on disk).
+                   "Review" only when the file has a row in Files (read closely or skim); it scrolls to that row.
+                   Graph nodes and temporal items get a line below the diagram: <p class="jump"><b>NodeName</b> <span class="acts">...</span></p>
         -->
 
         <details class="sec" id="tldr" open>
@@ -514,6 +554,25 @@
           <div class="card tldr">{{TLDR}}</div>
         </details>
 
+        <details class="sec" id="impact" open>
+          <summary>Change impact and risk</summary>
+          <!-- {{DIAGRAM_IMPACT}}: blast-radius flowchart, then the table below, one row per modified thing -->
+          {{DIAGRAM_IMPACT}}
+          <!-- {{IMPACT_JUMP}}: one .acts line per graph node, see "Actions" above -->
+          {{IMPACT_JUMP}}
+          <table>
+            <tr>
+              <th>Changed</th>
+              <th>Affects (direct / indirect)</th>
+              <th>Risk</th>
+              <th>Note and snippet</th>
+              <th>Go to</th>
+            </tr>
+            {{IMPACT_ROWS}}
+          </table>
+          <h3>Temporal coupling</h3>
+          {{DIAGRAM_TEMPORAL}} {{TEMPORAL_JUMP}}
+        </details>
         <details class="sec" id="matters" open>
           <summary>What matters</summary>
           {{MATTERS}}
@@ -557,22 +616,6 @@
         <details class="sec" id="modules" open>
           <summary>Modules involved</summary>
           {{DIAGRAM_MODULES}}
-        </details>
-        <details class="sec" id="impact" open>
-          <summary>Change impact and risk</summary>
-          <!-- {{DIAGRAM_IMPACT}}: blast-radius flowchart, then the table below, one row per modified thing -->
-          {{DIAGRAM_IMPACT}}
-          <table>
-            <tr>
-              <th>Changed</th>
-              <th>Affects (direct / indirect)</th>
-              <th>Risk</th>
-              <th>Note and snippet</th>
-            </tr>
-            {{IMPACT_ROWS}}
-          </table>
-          <h3>Temporal coupling</h3>
-          {{DIAGRAM_TEMPORAL}}
         </details>
         <details class="sec" id="api" open>
           <summary>API endpoints</summary>
@@ -637,6 +680,20 @@
             io.observe(s);
           });
         }
+
+        /* Review buttons: open the target's closed sections, scroll to it, and flash it. */
+        function goHash() {
+          var el = location.hash.length > 1 && document.getElementById(location.hash.slice(1));
+          if (!el) return;
+          for (var p = el.parentElement; p; p = p.parentElement)
+            if (p.tagName === "DETAILS") p.open = true;
+          el.scrollIntoView({ block: "center" });
+          el.classList.remove("flash");
+          void el.offsetWidth;
+          el.classList.add("flash");
+        }
+        window.addEventListener("hashchange", goHash);
+        goHash();
 
         /* Fold all / expand all. */
         document.getElementById("fold").onclick = function () {

@@ -171,7 +171,8 @@ generated files into a repo you are only reviewing.
   "Not affected by this PR" gets `data-na` on its `<details>` tag: the page moves it to the end.
 - **Links.** Every file mention is an `<a>` that opens in the user's editor: `EDITOR_BASE` + an
   absolute path (starting with `/`) + `:<line>`, one slash after `file`, never two. Editor, path
-  lookup, existence check and GitHub fallback: [links.md](links.md).
+  lookup, existence check, GitHub fallback and the Open file/Review buttons on every Change
+  impact item: [links.md](links.md). Change impact is the first section after the TL;DR.
 - **Render check.** Mermaid syntax errors break a diagram silently. If a headless browser or
   `mmdc` is available, render the page and fix any diagram that errors. If not, say "diagrams not
   render-checked". The template always keeps each diagram's source in a collapsed `<details>` as
