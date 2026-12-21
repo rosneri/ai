@@ -635,6 +635,8 @@
           Order:   the page sorts cards and rows by severity chip (High, Medium, Low, Info); a
                    data-severity="high|medium|low|info" attribute on the card or row overrides the chip.
                    Still write them in severity order.
+          Why:     {{WHY_BULLETS}} = 2-4 <li>; start each with <span class="chip low">stated</span>,
+                   <span class="chip medium">inferred</span> or <span class="chip info">not stated</span>. See why-this-task.md.
           Chips:   <span class="chip high|medium|low|info">High</span>   (importance or risk level)
           Matter:  <div class="card"> (add class "process" for Process items)
                      <h4><span class="chip high">High</span> Kind: title</h4>
@@ -726,6 +728,16 @@
           </div>
         </details>
 
+        <details class="sec" id="why" open>
+          <summary>Why this task</summary>
+          <div class="card why">
+            <p><b>{{WHY_SUMMARY}}</b></p>
+            <ul class="pts">
+              {{WHY_BULLETS}}
+            </ul>
+            <p class="note">Source: {{WHY_SOURCE}}</p>
+          </div>
+        </details>
         <details class="sec" id="journey" open>
           <summary>Journey</summary>
           {{DIAGRAM_JOURNEY}}

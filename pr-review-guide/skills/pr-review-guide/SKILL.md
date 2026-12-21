@@ -50,6 +50,8 @@ flowchart LR
   `test/`, `tests/`, `__tests__/`, `*.spec.*`, `*.test.*`). Read source before tests.
 - **Size block** (source/tests/config split, "Without tests") and **snippets as real diff hunks**
   (rendered unified or split): [size-and-diffs.md](size-and-diffs.md).
+- **Why this task**: business need or technical reasoning, stated vs inferred vs not stated:
+  [why-this-task.md](why-this-task.md).
 - Record the head SHA; the guide is a snapshot of it and says so.
 - Very large diff (over ~100 files or ~5k lines): say so, work from `--stat` plus the
   highest-signal files (Step 3), and state what was not read. Never pretend full coverage.
@@ -174,7 +176,7 @@ generated files into a repo you are only reviewing.
 - **Links.** Every file mention is an `<a>` that opens in the user's editor: `EDITOR_BASE` + an
   absolute path (starting with `/`) + `:<line>`, one slash after `file`, never two. Editor, path
   lookup, existence check, GitHub fallback and the Open file/Review buttons on every Change
-  impact item: [links.md](links.md). Section order: TL;DR, Journey, Change impact, What matters, Files, the rest.
+  impact item: [links.md](links.md). Section order: TL;DR, Why this task, Journey, Change impact, What matters, Files, the rest.
 - **Render check.** Mermaid syntax errors break a diagram silently. If a headless browser or
   `mmdc` is available, render the page and fix any diagram that errors. If not, say "diagrams not
   render-checked". The page shows no diagram-source disclosure; if rendering fails the source shows as plain text.
