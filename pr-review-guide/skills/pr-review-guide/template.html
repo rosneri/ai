@@ -4,31 +4,60 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <title>Review guide: {{TITLE}}</title>
+    <script>
+      /* Apply the saved theme before paint (no flash). */
+      (function () {
+        var t = localStorage.getItem("prg-theme");
+        if (t) document.documentElement.dataset.theme = t;
+      })();
+    </script>
     <style>
       :root {
+        --bg: #0d1117;
+        --fg: #e6edf3;
+        --mute: #8b949e;
+        --line: #30363d;
+        --card: #161b22;
+        --side: #0d1117;
+        --hi: #ff7b72;
+        --med: #e3b341;
+        --lo: #56d364;
+        --info: #79c0ff;
+        --accent: #58a6ff;
+        --tk-kw: #ff7b72;
+        --tk-str: #a5d6ff;
+        --tk-num: #79c0ff;
+        --tk-com: #8b949e;
+        --tk-fn: #d2a8ff;
+        --add: #12261e;
+        --del: #2d1517;
+      }
+      :root[data-theme="light"] {
         --bg: #fff;
         --fg: #1f2328;
         --mute: #656d76;
         --line: #d0d7de;
         --card: #f6f8fa;
+        --side: #fafbfc;
         --hi: #cf222e;
-        --med: #bf8700;
+        --med: #9a6700;
         --lo: #1a7f37;
-      }
-      @media (prefers-color-scheme: dark) {
-        :root {
-          --bg: #0d1117;
-          --fg: #e6edf3;
-          --mute: #8b949e;
-          --line: #30363d;
-          --card: #161b22;
-          --hi: #ff7b72;
-          --med: #e3b341;
-          --lo: #56d364;
-        }
+        --info: #0969da;
+        --accent: #0969da;
+        --tk-kw: #cf222e;
+        --tk-str: #0a3069;
+        --tk-num: #0550ae;
+        --tk-com: #6e7781;
+        --tk-fn: #8250df;
+        --add: #dafbe1;
+        --del: #ffebe9;
       }
       * {
         box-sizing: border-box;
+      }
+      html {
+        scroll-behavior: smooth;
+        scroll-padding-top: 16px;
       }
       body {
         margin: 0;
@@ -38,38 +67,92 @@
           15px/1.55 system-ui,
           sans-serif;
       }
-      main {
-        max-width: 1000px;
+      .layout {
+        display: grid;
+        grid-template-columns: 220px minmax(0, 1fr);
+        max-width: 1240px;
         margin: 0 auto;
-        padding: 24px 20px 80px;
+      }
+      aside {
+        position: sticky;
+        top: 0;
+        align-self: start;
+        height: 100vh;
+        overflow: auto;
+        padding: 20px 14px;
+        background: var(--side);
+        border-right: 1px solid var(--line);
+        font-size: 13px;
+      }
+      aside a {
+        display: block;
+        padding: 4px 8px;
+        border-radius: 6px;
+        color: var(--mute);
+        text-decoration: none;
+      }
+      aside a:hover,
+      aside a.on {
+        color: var(--fg);
+        background: var(--card);
+      }
+      aside .tools {
+        display: flex;
+        gap: 6px;
+        margin-top: 14px;
+        flex-wrap: wrap;
+      }
+      button {
+        font: inherit;
+        font-size: 12px;
+        color: var(--fg);
+        background: var(--card);
+        border: 1px solid var(--line);
+        border-radius: 6px;
+        padding: 3px 9px;
+        cursor: pointer;
+      }
+      button:hover {
+        border-color: var(--accent);
+      }
+      main {
+        padding: 24px 28px 80px;
+        min-width: 0;
       }
       h1 {
         font-size: 24px;
         margin: 0 0 4px;
       }
-      h2 {
-        font-size: 19px;
-        margin: 40px 0 12px;
-        padding-top: 12px;
-        border-top: 1px solid var(--line);
-      }
-      h3 {
-        font-size: 15px;
-        margin: 20px 0 6px;
-      }
       .meta {
         color: var(--mute);
         font-size: 13px;
       }
-      nav {
-        display: flex;
-        flex-wrap: wrap;
-        gap: 6px 14px;
-        margin: 14px 0;
-        font-size: 13px;
+      section {
+        margin-top: 28px;
+        border-top: 1px solid var(--line);
       }
-      nav a {
+      section > summary {
+        list-style: none;
+        cursor: pointer;
+        font-size: 19px;
+        font-weight: 600;
+        padding: 12px 0 8px;
+      }
+      section > summary::-webkit-details-marker {
+        display: none;
+      }
+      section > summary::before {
+        content: "▾";
+        display: inline-block;
+        width: 1.2em;
         color: var(--mute);
+      }
+      section:not([open]) > summary::before {
+        content: "▸";
+      }
+      h3 {
+        font-size: 15px;
+        margin: 20px 0 6px;
       }
       .card {
         background: var(--card);
@@ -78,25 +161,45 @@
         padding: 12px 16px;
         margin: 10px 0;
       }
+      .card h4 {
+        margin: 0 0 6px;
+        font-size: 15px;
+        display: flex;
+        gap: 8px;
+        align-items: center;
+        flex-wrap: wrap;
+      }
       .tldr {
         font-size: 16px;
       }
-      .tag {
+      .process {
+        border-left: 4px solid var(--med);
+      }
+      .chip {
         display: inline-block;
         font-size: 11px;
         font-weight: 600;
         border: 1px solid currentColor;
         border-radius: 10px;
         padding: 0 8px;
+        line-height: 18px;
+        white-space: nowrap;
       }
-      .high {
+      .high,
+      .chip.high {
         color: var(--hi);
       }
-      .medium {
+      .medium,
+      .chip.medium {
         color: var(--med);
       }
-      .low {
+      .low,
+      .chip.low {
         color: var(--lo);
+      }
+      .info,
+      .chip.info {
+        color: var(--info);
       }
       table {
         border-collapse: collapse;
@@ -113,10 +216,74 @@
       code {
         font:
           12.5px ui-monospace,
+          SFMono-Regular,
+          Menlo,
           monospace;
+      }
+      :not(pre) > code {
         background: var(--card);
         padding: 1px 4px;
         border-radius: 4px;
+      }
+      .snipwrap {
+        position: relative;
+        margin: 8px 0;
+      }
+      pre {
+        overflow: auto;
+        background: var(--card);
+        padding: 10px;
+        border-radius: 6px;
+        margin: 0;
+      }
+      pre.snip {
+        border: 1px solid var(--line);
+        font-size: 12px;
+        line-height: 1.45;
+      }
+      .snipwrap button {
+        position: absolute;
+        top: 6px;
+        right: 6px;
+        opacity: 0;
+        transition: opacity 0.15s;
+      }
+      .snipwrap:hover button,
+      .snipwrap button:focus {
+        opacity: 1;
+      }
+      .l-add {
+        background: var(--add);
+        display: inline-block;
+        width: 100%;
+      }
+      .l-del {
+        background: var(--del);
+        display: inline-block;
+        width: 100%;
+      }
+      .tk-kw {
+        color: var(--tk-kw);
+      }
+      .tk-str {
+        color: var(--tk-str);
+      }
+      .tk-num {
+        color: var(--tk-num);
+      }
+      .tk-com {
+        color: var(--tk-com);
+        font-style: italic;
+      }
+      .tk-fn {
+        color: var(--tk-fn);
+      }
+      a.file {
+        font:
+          12.5px ui-monospace,
+          monospace;
+        color: var(--accent);
+        text-decoration: underline dotted;
       }
       .mermaid {
         background: var(--card);
@@ -129,12 +296,12 @@
       details.src {
         font-size: 12px;
         color: var(--mute);
+        margin-top: 6px;
       }
-      pre {
-        overflow: auto;
-        background: var(--card);
-        padding: 10px;
-        border-radius: 6px;
+      .note {
+        color: var(--mute);
+        font-size: 13px;
+        margin: 6px 0 0;
       }
       .skip {
         color: var(--mute);
@@ -146,86 +313,320 @@
         border-radius: 8px;
         padding: 10px 14px;
       }
-      .note {
-        color: var(--mute);
-        font-size: 13px;
-        margin: 6px 0 0;
+      @media (max-width: 800px) {
+        .layout {
+          display: block;
+        }
+        aside {
+          position: static;
+          height: auto;
+          border-right: 0;
+          border-bottom: 1px solid var(--line);
+        }
+        aside nav {
+          display: flex;
+          flex-wrap: wrap;
+          gap: 4px;
+        }
       }
-      .process {
-        border-left: 4px solid var(--med);
+      @media print {
+        aside,
+        button {
+          display: none !important;
+        }
+        .layout {
+          display: block;
+        }
+        main {
+          padding: 0;
+        }
+        :root,
+        :root[data-theme] {
+          --bg: #fff;
+          --fg: #000;
+          --card: #fff;
+          --line: #bbb;
+        }
+        section > details,
+        details {
+          display: block;
+        }
+        section {
+          break-inside: avoid-page;
+        }
+        .card,
+        pre {
+          break-inside: avoid;
+        }
+        pre {
+          white-space: pre-wrap;
+        }
+        .mermaid {
+          break-inside: avoid;
+        }
+        a.file::after {
+          content: none;
+        }
       }
     </style>
   </head>
   <body>
-    <main>
-      <h1>{{TITLE}}</h1>
-      <div class="meta">
-        {{PR_REF}} · {{LINK_MODE}} · {{BASE}} ← {{HEAD}} · {{STATS}} · reviewed at {{SHA}}
-      </div>
-      <nav>
-        <a href="#tldr">TL;DR</a><a href="#matters">What matters</a><a href="#files">Files</a
-        ><a href="#journey">Journey</a><a href="#arch">Architecture</a
-        ><a href="#data">Data &amp; domain</a><a href="#modules">Modules</a><a href="#api">API</a
-        ><a href="#risks">Risks</a><a href="#notread">Not read</a>
-      </nav>
+    <div class="layout">
+      <aside>
+        <strong>Review guide</strong>
+        <nav id="toc"></nav>
+        <div class="tools">
+          <button id="theme" title="Switch between dark and light">Light mode</button>
+          <button id="fold" title="Expand or collapse all sections">Fold all</button>
+          <button onclick="print()" title="Print or save as PDF">Print</button>
+        </div>
+      </aside>
+      <main>
+        <h1>{{TITLE}}</h1>
+        <div class="meta">
+          {{PR_REF}} · {{LINK_MODE}} · {{BASE}} ← {{HEAD}} · {{STATS}} · reviewed at {{SHA}}
+        </div>
 
-      <h2 id="tldr">TL;DR</h2>
-      <div class="card tldr">{{TLDR}}</div>
+        <!--
+          CONTENT SLOTS. Fill the {{PLACEHOLDERS}}; do not redesign the page.
+          Chips:   <span class="chip high|medium|low|info">High</span>   (importance or risk level)
+          Matter:  <div class="card"> (add class "process" for Process items)
+                     <h4><span class="chip high">High</span> Kind: title</h4> <p>why it matters</p>
+                     <div class="snipwrap"><pre class="snip"><code data-lang="ts">snippet</code></pre></div>
+                     <a class="file" href="vscode://file/ABS/PATH:LINE">path:line</a></div>
+                   Kinds: Architecture | Business logic | Decision | Critical path | Process | Risk
+          Snippet: escape HTML; for diffs prefix lines with "+ " / "- " and set data-lang="diff".
+                   Copy buttons and syntax colors are added automatically.
+          Diagram: <pre class="mermaid">SRC</pre><details class="src"><summary>Diagram source</summary><pre>SRC</pre></details><p class="note">note</p>
+                   Unaffected: <p class="na">Not affected by this PR.</p>
+          File row: <tr><td><a class="file" href="vscode://file/ABS/PATH:1">path</a></td><td>why</td><td>look for</td></tr>
+        -->
 
-      <h2 id="matters">What matters</h2>
-      <!-- Kinds: Architecture | Business logic | Decision | Critical path | Process (use <div class="card process">) | Risk. One .card per item: why it matters,
-       a snippet <pre class="snip"><code>...</code></pre>, and a link <a class="file" href="vscode://file/ABS/PATH:LINE">path:line</a> -->
-      {{MATTERS}}
+        <section id="tldr" open>
+          <summary>TL;DR</summary>
+          <div class="card tldr">{{TLDR}}</div>
+        </section>
 
-      <h2 id="files">Where to spend your attention</h2>
-      <h3>Read closely</h3>
-      <table>
-        <tr>
-          <th>File</th>
-          <th>Why</th>
-          <th>Look for</th>
-        </tr>
-        {{FILES_CLOSE}}
-      </table>
-      <h3>Skim</h3>
-      <table>
-        <tr>
-          <th>File</th>
-          <th>Why it is low risk</th>
-        </tr>
-        {{FILES_SKIM}}
-      </table>
-      <h3 class="skip">Safe to skip</h3>
-      <p class="skip">{{FILES_SKIP}}</p>
+        <section id="matters" open>
+          <summary>What matters</summary>
+          {{MATTERS}}
+        </section>
 
-      <!-- Diagram block: <pre class="mermaid">SRC</pre><details class="src"><summary>Diagram source</summary><pre>SRC</pre></details><p class="note">one-line note</p>
-           Unaffected diagram: <p class="na">Not affected by this PR.</p> -->
-      <h2 id="journey">Journey</h2>
-      {{DIAGRAM_JOURNEY}}
-      <h2 id="arch">Architecture</h2>
-      {{DIAGRAM_ARCH}}
-      <h2 id="data">Data and domain model</h2>
-      {{DIAGRAM_DATA}}
-      <h2 id="modules">Modules involved</h2>
-      {{DIAGRAM_MODULES}}
-      <h2 id="api">API endpoints</h2>
-      {{API_TABLE}}
+        <section id="files" open>
+          <summary>Where to spend your attention</summary>
+          <h3>Read closely</h3>
+          <table>
+            <tr>
+              <th>File</th>
+              <th>Why</th>
+              <th>Look for</th>
+            </tr>
+            {{FILES_CLOSE}}
+          </table>
+          <h3>Skim</h3>
+          <table>
+            <tr>
+              <th>File</th>
+              <th>Why it is low risk</th>
+            </tr>
+            {{FILES_SKIM}}
+          </table>
+          <h3 class="skip">Safe to skip</h3>
+          <p class="skip">{{FILES_SKIP}}</p>
+        </section>
 
-      <h2 id="notread">Not read</h2>
-      <p class="skip">{{NOT_READ}}</p>
+        <section id="journey" open>
+          <summary>Journey</summary>
+          {{DIAGRAM_JOURNEY}}
+        </section>
+        <section id="arch" open>
+          <summary>Architecture</summary>
+          {{DIAGRAM_ARCH}}
+        </section>
+        <section id="data" open>
+          <summary>Data and domain model</summary>
+          {{DIAGRAM_DATA}}
+        </section>
+        <section id="modules" open>
+          <summary>Modules involved</summary>
+          {{DIAGRAM_MODULES}}
+        </section>
+        <section id="api" open>
+          <summary>API endpoints</summary>
+          {{API_TABLE}}
+        </section>
+        <section id="risks" open>
+          <summary>Risks and open questions</summary>
+          {{RISKS}}
+        </section>
+        <section id="notread" open>
+          <summary>Not read</summary>
+          <p class="skip">{{NOT_READ}}</p>
+        </section>
+      </main>
+    </div>
 
-      <h2 id="risks">Risks and open questions</h2>
-      {{RISKS}}
-    </main>
-    <!-- Diagrams are Mermaid, e.g. <pre class="mermaid">flowchart LR ...</pre>. Needs network once to load Mermaid; without it the source stays readable. -->
-    <script type="module">
-      import mermaid from "https://cdn.jsdelivr.net/npm/mermaid@11/dist/mermaid.esm.min.mjs";
-      const dark = matchMedia("(prefers-color-scheme: dark)").matches;
-      mermaid.initialize({
-        startOnLoad: true,
-        theme: dark ? "dark" : "default",
-        securityLevel: "strict",
-      });
+    <script>
+      (function () {
+        var root = document.documentElement;
+        function isDark() {
+          return root.dataset.theme !== "light";
+        }
+
+        /* Table of contents from sections, with scroll highlighting. */
+        var secs = [].slice.call(document.querySelectorAll("main section[id]")),
+          toc = document.getElementById("toc");
+        secs.forEach(function (s) {
+          var a = document.createElement("a");
+          a.href = "#" + s.id;
+          a.textContent = s.querySelector("summary").textContent;
+          toc.appendChild(a);
+          a.onclick = function () {
+            s.open = true;
+          };
+        });
+        if ("IntersectionObserver" in window) {
+          var io = new IntersectionObserver(
+            function (es) {
+              es.forEach(function (e) {
+                if (e.isIntersecting)
+                  [].forEach.call(toc.children, function (a) {
+                    a.classList.toggle("on", a.hash === "#" + e.target.id);
+                  });
+              });
+            },
+            { rootMargin: "0px 0px -70% 0px" },
+          );
+          secs.forEach(function (s) {
+            io.observe(s);
+          });
+        }
+
+        /* Fold all / expand all. */
+        document.getElementById("fold").onclick = function () {
+          var anyOpen = secs.some(function (s) {
+            return s.open;
+          });
+          secs.forEach(function (s) {
+            s.open = !anyOpen;
+          });
+        };
+        window.addEventListener("beforeprint", function () {
+          secs.forEach(function (s) {
+            s.open = true;
+          });
+        });
+
+        /* Syntax highlighting (tiny, dependency-free) and copy buttons. */
+        var KW =
+          /\b(?:abstract|as|async|await|break|case|catch|class|const|continue|def|default|delete|else|enum|export|extends|false|finally|for|from|function|if|implements|import|in|interface|let|new|null|of|private|protected|public|readonly|return|static|super|switch|this|throw|true|try|type|undefined|var|void|while|yield|None|True|False|self|fn|pub|impl|struct|func|go|package)\b/;
+        var TOK = new RegExp(
+          "(\\/\\/.*|#.*|\\/\\*[\\s\\S]*?\\*\\/)|(\"(?:[^\"\\\\]|\\\\.)*\"|'(?:[^'\\\\]|\\\\.)*'|`(?:[^`\\\\]|\\\\.)*`)|(\\b\\d[\\d_.]*\\b)|(" +
+            KW.source +
+            ")|(\\b[A-Za-z_]\\w*(?=\\())",
+          "g",
+        );
+        function esc(s) {
+          return s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+        }
+        function hl(line) {
+          var out = "",
+            last = 0,
+            m;
+          TOK.lastIndex = 0;
+          while ((m = TOK.exec(line))) {
+            out += esc(line.slice(last, m.index));
+            var c = m[1] ? "com" : m[2] ? "str" : m[3] ? "num" : m[4] ? "kw" : "fn";
+            out += '<span class="tk-' + c + '">' + esc(m[0]) + "</span>";
+            last = TOK.lastIndex;
+          }
+          return out + esc(line.slice(last));
+        }
+        [].forEach.call(document.querySelectorAll("pre.snip code"), function (code) {
+          var raw = code.textContent,
+            diff = code.dataset.lang === "diff";
+          code.innerHTML = raw
+            .split("\n")
+            .map(function (l) {
+              var body = diff && /^[+-] /.test(l) ? l.slice(2) : l,
+                cls = diff ? (l[0] === "+" ? "l-add" : l[0] === "-" ? "l-del" : "") : "";
+              var h = hl(diff && /^[+-] /.test(l) ? l[0] + " " + body : l);
+              return cls ? '<span class="' + cls + '">' + h + "</span>" : h;
+            })
+            .join("\n");
+          var pre = code.parentNode,
+            wrap = pre.parentNode;
+          if (!wrap.classList.contains("snipwrap")) {
+            wrap = document.createElement("div");
+            wrap.className = "snipwrap";
+            pre.parentNode.insertBefore(wrap, pre);
+            wrap.appendChild(pre);
+          }
+          var b = document.createElement("button");
+          b.textContent = "Copy";
+          b.onclick = function () {
+            var text = raw
+              .split("\n")
+              .map(function (l) {
+                return diff ? l.replace(/^[+-] /, "") : l;
+              })
+              .join("\n");
+            (navigator.clipboard ? navigator.clipboard.writeText(text) : Promise.reject()).then(
+              function () {
+                b.textContent = "Copied";
+              },
+              function () {
+                b.textContent = "Press ⌘C";
+              },
+            );
+            setTimeout(function () {
+              b.textContent = "Copy";
+            }, 1400);
+          };
+          wrap.appendChild(b);
+        });
+
+        /* Mermaid: loads from a CDN once; without network the source <details> remains. Theme follows dark mode. */
+        var sources = [].map.call(document.querySelectorAll("pre.mermaid"), function (el) {
+          return el.textContent;
+        });
+        var mm;
+        function draw() {
+          if (!mm) return;
+          mm.initialize({
+            startOnLoad: false,
+            theme: isDark() ? "dark" : "default",
+            securityLevel: "strict",
+          });
+          [].forEach.call(document.querySelectorAll("pre.mermaid"), function (el, i) {
+            el.removeAttribute("data-processed");
+            el.textContent = sources[i];
+          });
+          mm.run({ querySelector: "pre.mermaid" }).catch(function (e) {
+            console.warn("mermaid render error", e);
+          });
+        }
+        if (sources.length) {
+          import("https://cdn.jsdelivr.net/npm/mermaid@11/dist/mermaid.esm.min.mjs").then(
+            function (m) {
+              mm = m.default;
+              draw();
+            },
+            function () {},
+          );
+        }
+
+        /* Theme: dark by default; the toggle switches to light and back, and the choice persists. */
+        var tb = document.getElementById("theme");
+        tb.textContent = isDark() ? "Light mode" : "Dark mode";
+        tb.onclick = function () {
+          var next = isDark() ? "light" : "dark";
+          root.dataset.theme = next;
+          localStorage.setItem("prg-theme", next);
+          tb.textContent = next === "dark" ? "Light mode" : "Dark mode";
+          draw();
+        };
+      })();
     </script>
   </body>
 </html>
