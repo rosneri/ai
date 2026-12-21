@@ -144,7 +144,9 @@
   <body>
     <main>
       <h1>{{TITLE}}</h1>
-      <div class="meta">{{PR_REF}} · {{BASE}} ← {{HEAD}} · {{STATS}} · reviewed at {{SHA}}</div>
+      <div class="meta">
+        {{PR_REF}} · {{LINK_MODE}} · {{BASE}} ← {{HEAD}} · {{STATS}} · reviewed at {{SHA}}
+      </div>
       <nav>
         <a href="#tldr">TL;DR</a><a href="#matters">What matters</a><a href="#files">Files</a
         ><a href="#journey">Journey</a><a href="#arch">Architecture</a
@@ -156,7 +158,8 @@
       <div class="card tldr">{{TLDR}}</div>
 
       <h2 id="matters">What matters</h2>
-      <!-- One .card per item: kind (Architecture | Business logic | Decision | Critical path), why it matters, where (file:line) -->
+      <!-- One .card per item: kind (Architecture | Business logic | Decision | Critical path | Risk), why it matters,
+       a snippet <pre class="snip"><code>...</code></pre>, and a link <a class="file" href="vscode://file/ABS/PATH:LINE">path:line</a> -->
       {{MATTERS}}
 
       <h2 id="files">Where to spend your attention</h2>
