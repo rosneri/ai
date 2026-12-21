@@ -141,7 +141,7 @@ flag (and any public symbol the PR changes), trace outward within the read budge
   rollback, cache TTL and stale reads, scheduled jobs, webhooks arriving out of order.
 
 For each, record: what is affected, how (direct/indirect/temporal), a risk level
-(high/medium/low: blast radius times reversibility), a one-line risk note, and a snippet plus
+(high/medium/low: blast radius times reversibility), why it is risky ([impact-rows.md](impact-rows.md)), and a snippet plus
 link of the coupling point. Mark anything you inferred rather than saw as `inferred`; if the
 budget stopped you, say which edges you did not follow (they go in **Not read**).
 

@@ -42,7 +42,7 @@ an **Open file** button (editor link at the coupling point, same path check and 
 above) and, when the file has a row in the Files section, a **Review** button linking to that
 row's id `f-<slug>` (path lowercased, non-alphanumeric runs replaced by `-`). Graph nodes and
 temporal items have no clickable target of their own, so list them under the diagram as
-`<p class="jump" data-node="MERMAID_ID"><b>Name</b> <span class="acts">…</span></p>`
+`<div class="jump" data-node="MERMAID_ID"><b>Name</b> <span class="acts">…</span></div>`
 (`data-label="visible text"` instead for sequence-diagram actors and notes). The page overlays a
 ⋯ button on that node with a popover of the same links; the line stays as the no-JS and print fallback; table rows get the buttons in the Go
 to column. A file with no Files row gets only **Open file**.

@@ -255,14 +255,22 @@
         align-items: center;
         box-shadow: 0 4px 16px rgba(0, 0, 0, 0.4);
       }
-      p.jump.done {
+      .jump.done {
         display: none;
       }
-      p.jump {
+      .jump ul.wrong {
+        display: none;
+      }
+      .nodepop ul.wrong {
+        flex-basis: 100%;
+        margin: 4px 0 0;
+        padding-left: 16px;
+      }
+      .jump {
         margin: 4px 0;
         font-size: 13px;
       }
-      p.jump b {
+      .jump b {
         display: inline-block;
         min-width: 10em;
       }
@@ -845,7 +853,7 @@
         .nodepop {
           display: none !important;
         }
-        p.jump.done {
+        .jump.done {
           display: block;
         }
         a.file::after {
@@ -889,7 +897,7 @@
                    one idea each (about 15 words max); "label: value" where it helps; line breaks are kept
                    (white-space: pre-line). See writing-style.md. A paragraph over 2 sentences is split
                    into bullets by the page, but write bullets yourself.
-          Table cells: Affects, Note and snippet, and Why cells can hold plain text or a compact list:
+          Table cells: Affects, Why it is risky, and Why cells can hold plain text or a compact list:
                    <td><ul><li>Direct: <code>name</code></li><li>Indirect: <code>name</code></li></ul></td>
           Chips:   <span class="chip high|medium|low|info">High</span>   (importance or risk level)
           Matter:  <div class="card"> (add class "process" for Process items)
@@ -921,11 +929,19 @@
                    Unaffected: <p class="na">Not affected by this PR.</p>
           File row: <tr id="f-SLUG"><td><a class="file" href="{{EDITOR_BASE}}{{ABS_PATH}}:1">path</a></td><td>why</td><td>look for</td></tr>
                    (SLUG = the path lowercased with every non-alphanumeric run replaced by "-"; every file row has this id)
+          Impact row "Why it is risky" cell (see impact-rows.md), a list in this order:
+                   <ul><li><b>Risk:</b> one STE sentence: what fails, for whom, under which condition.</li>
+                   <li>Hard to notice or undo: blast radius, reversibility, ordering or timing.</li></ul>
+                   then the snippet that shows the cause. A row with no real risk says "Low risk: reason".
+          Impact row "What could go wrong" cell (see impact-rows.md): 1-3 <li> scenarios (trigger, failure, visible effect),
+                   each ending with how it shows up (error, wrong data, silent) and what to check; inferred ones start with
+                   <span class="chip medium">inferred</span>.
+          Node details: a .jump may hold <ul class="wrong"><li>...</li></ul> (same scenarios); the node popover shows it. Use <div class="jump">, not <p> (a list cannot sit in a p).
           Actions: every item in Change impact and risk (each graph node, each table row, each temporal item) has
                    <span class="acts"><a class="btn" href="{{EDITOR_BASE}}{{ABS_PATH}}:LINE">Open file</a><a class="btn" href="#f-SLUG">Review</a></span>
                    "Open file" = editor link at the coupling point (GitHub link if the path is missing on disk).
                    "Review" only when the file has a row in Files (read closely or skim); it scrolls to that row.
-                   Graph nodes and temporal items get a line below the diagram: <p class="jump" data-node="MERMAID_ID" (or data-label="visible text" for sequence diagrams)><b>NodeName</b> <span class="acts">...</span></p>
+                   Graph nodes and temporal items get a line below the diagram: <div class="jump" data-node="MERMAID_ID" (or data-label="visible text" for sequence diagrams)><b>NodeName</b> <span class="acts">...</span></div>
                    The page overlays a ⋯ button on that node of the rendered diagram (popover with these links); the line is the fallback.
         -->
 
@@ -1037,7 +1053,8 @@
               <th>Changed</th>
               <th>Affects (direct / indirect)</th>
               <th>Risk</th>
-              <th>Note and snippet</th>
+              <th>Why it is risky</th>
+              <th>What could go wrong</th>
               <th>Go to</th>
             </tr>
             {{IMPACT_ROWS}}
@@ -1148,7 +1165,7 @@
           "#matters > .card",
           "#risks > .card",
           "#impact table tr:not(:first-child)",
-          "#impact p.jump",
+          "#impact .jump",
         ].forEach(function (q) {
           sortSeverity([].slice.call(document.querySelectorAll(q)));
         });
@@ -1889,10 +1906,10 @@
           });
         }
 
-        /* Buttons on the diagram nodes themselves. Each p.jump[data-node|data-label] names a node
+        /* Buttons on the diagram nodes themselves. Each .jump[data-node|data-label] names a node
            (Mermaid id, or its visible text); after rendering, a small "⋯" button is overlaid on that
            node and opens a popover with the line's Open file / Review links. Overlay only: labels
-           stay plain text. The p.jump list remains as the fallback (hidden once overlaid). */
+           stay plain text. The .jump list remains as the fallback (hidden once overlaid). */
         var pop;
         function closePop() {
           if (pop) pop.remove();
@@ -1958,7 +1975,7 @@
             b.remove();
           });
           [].forEach.call(
-            document.querySelectorAll("p.jump[data-node], p.jump[data-label]"),
+            document.querySelectorAll(".jump[data-node], .jump[data-label]"),
             function (j) {
               var sec = j.closest("details.sec"),
                 hosts = sec ? [].slice.call(sec.querySelectorAll("pre.mermaid")) : [];
@@ -1980,6 +1997,13 @@
                   var t = document.createElement("b");
                   t.textContent = j.querySelector("b").textContent;
                   pop.appendChild(t);
+                  var wr = j.querySelector("ul.wrong");
+                  if (wr) {
+                    var wc = wr.cloneNode(true);
+                    wc.style.display = "block";
+                    pop.style.flexWrap = "wrap";
+                    pop.appendChild(wc);
+                  }
                   [].forEach.call(j.querySelectorAll("a.btn"), function (a) {
                     var c = a.cloneNode(true);
                     c.onclick = closePop;
