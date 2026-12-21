@@ -256,15 +256,25 @@
         margin: 3px 0;
       }
       details.more {
-        color: var(--mute);
-        font-size: 13px;
+        color: var(--fg);
+        font-size: 14px;
         margin: 6px 0;
       }
       details.more > summary {
         cursor: pointer;
+        color: var(--mute);
+        font-size: 13px;
       }
       details.more p {
         margin: 6px 0 0;
+        line-height: 1.65;
+        max-width: 70ch;
+        color: var(--fg);
+      }
+      details.more code {
+        color: var(--fg);
+        background: var(--bg);
+        border: 1px solid var(--line);
       }
       figure.viz {
         margin: 0;
