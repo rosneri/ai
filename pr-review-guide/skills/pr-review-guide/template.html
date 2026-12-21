@@ -1,0 +1,208 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Review guide: {{TITLE}}</title>
+    <style>
+      :root {
+        --bg: #fff;
+        --fg: #1f2328;
+        --mute: #656d76;
+        --line: #d0d7de;
+        --card: #f6f8fa;
+        --hi: #cf222e;
+        --med: #bf8700;
+        --lo: #1a7f37;
+      }
+      @media (prefers-color-scheme: dark) {
+        :root {
+          --bg: #0d1117;
+          --fg: #e6edf3;
+          --mute: #8b949e;
+          --line: #30363d;
+          --card: #161b22;
+          --hi: #ff7b72;
+          --med: #e3b341;
+          --lo: #56d364;
+        }
+      }
+      * {
+        box-sizing: border-box;
+      }
+      body {
+        margin: 0;
+        background: var(--bg);
+        color: var(--fg);
+        font:
+          15px/1.55 system-ui,
+          sans-serif;
+      }
+      main {
+        max-width: 1000px;
+        margin: 0 auto;
+        padding: 24px 20px 80px;
+      }
+      h1 {
+        font-size: 24px;
+        margin: 0 0 4px;
+      }
+      h2 {
+        font-size: 19px;
+        margin: 40px 0 12px;
+        padding-top: 12px;
+        border-top: 1px solid var(--line);
+      }
+      h3 {
+        font-size: 15px;
+        margin: 20px 0 6px;
+      }
+      .meta {
+        color: var(--mute);
+        font-size: 13px;
+      }
+      nav {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 6px 14px;
+        margin: 14px 0;
+        font-size: 13px;
+      }
+      nav a {
+        color: var(--mute);
+      }
+      .card {
+        background: var(--card);
+        border: 1px solid var(--line);
+        border-radius: 8px;
+        padding: 12px 16px;
+        margin: 10px 0;
+      }
+      .tldr {
+        font-size: 16px;
+      }
+      .tag {
+        display: inline-block;
+        font-size: 11px;
+        font-weight: 600;
+        border: 1px solid currentColor;
+        border-radius: 10px;
+        padding: 0 8px;
+      }
+      .high {
+        color: var(--hi);
+      }
+      .medium {
+        color: var(--med);
+      }
+      .low {
+        color: var(--lo);
+      }
+      table {
+        border-collapse: collapse;
+        width: 100%;
+        font-size: 13px;
+      }
+      th,
+      td {
+        text-align: left;
+        border-bottom: 1px solid var(--line);
+        padding: 6px 8px;
+        vertical-align: top;
+      }
+      code {
+        font:
+          12.5px ui-monospace,
+          monospace;
+        background: var(--card);
+        padding: 1px 4px;
+        border-radius: 4px;
+      }
+      .mermaid {
+        background: var(--card);
+        border: 1px solid var(--line);
+        border-radius: 8px;
+        padding: 12px;
+        overflow: auto;
+        text-align: center;
+      }
+      details.src {
+        font-size: 12px;
+        color: var(--mute);
+      }
+      pre {
+        overflow: auto;
+        background: var(--card);
+        padding: 10px;
+        border-radius: 6px;
+      }
+      .skip {
+        color: var(--mute);
+      }
+    </style>
+  </head>
+  <body>
+    <main>
+      <h1>{{TITLE}}</h1>
+      <div class="meta">{{PR_REF}} · {{BASE}} ← {{HEAD}} · {{STATS}} · reviewed at {{SHA}}</div>
+      <nav>
+        <a href="#tldr">TL;DR</a><a href="#matters">What matters</a><a href="#files">Files</a
+        ><a href="#journey">Journey</a><a href="#arch">Architecture</a
+        ><a href="#data">Data &amp; domain</a><a href="#modules">Modules</a><a href="#api">API</a
+        ><a href="#risks">Risks</a>
+      </nav>
+
+      <h2 id="tldr">TL;DR</h2>
+      <div class="card tldr">{{TLDR}}</div>
+
+      <h2 id="matters">What matters</h2>
+      <!-- One .card per item: kind (Architecture | Business logic | Decision | Critical path), why it matters, where (file:line) -->
+      {{MATTERS}}
+
+      <h2 id="files">Where to spend your attention</h2>
+      <h3>Read closely</h3>
+      <table>
+        <tr>
+          <th>File</th>
+          <th>Why</th>
+          <th>Look for</th>
+        </tr>
+        {{FILES_CLOSE}}
+      </table>
+      <h3>Skim</h3>
+      <table>
+        <tr>
+          <th>File</th>
+          <th>Why it is low risk</th>
+        </tr>
+        {{FILES_SKIM}}
+      </table>
+      <h3 class="skip">Safe to skip</h3>
+      <p class="skip">{{FILES_SKIP}}</p>
+
+      <h2 id="journey">Journey</h2>
+      {{DIAGRAM_JOURNEY}}
+      <h2 id="arch">Architecture</h2>
+      {{DIAGRAM_ARCH}}
+      <h2 id="data">Data and domain model</h2>
+      {{DIAGRAM_DATA}}
+      <h2 id="modules">Modules involved</h2>
+      {{DIAGRAM_MODULES}}
+      <h2 id="api">API endpoints</h2>
+      {{API_TABLE}}
+
+      <h2 id="risks">Risks and open questions</h2>
+      {{RISKS}}
+    </main>
+    <!-- Diagrams are Mermaid, e.g. <pre class="mermaid">flowchart LR ...</pre>. Needs network once to load Mermaid; without it the source stays readable. -->
+    <script type="module">
+      import mermaid from "https://cdn.jsdelivr.net/npm/mermaid@11/dist/mermaid.esm.min.mjs";
+      const dark = matchMedia("(prefers-color-scheme: dark)").matches;
+      mermaid.initialize({
+        startOnLoad: true,
+        theme: dark ? "dark" : "default",
+        securityLevel: "strict",
+      });
+    </script>
+  </body>
+</html>
