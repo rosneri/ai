@@ -499,6 +499,50 @@
       .snipwrap button.viewtoggle {
         right: 60px;
       }
+      /* highlight.js token classes (diff2html and snippets) mapped to the page's own token colors,
+         so highlighting follows the dark/light theme with no extra theme stylesheet. */
+      .hljs-keyword,
+      .hljs-literal,
+      .hljs-doctag,
+      .hljs-selector-tag,
+      .hljs-meta .hljs-keyword {
+        color: var(--tk-kw);
+      }
+      .hljs-string,
+      .hljs-regexp,
+      .hljs-template-variable,
+      .hljs-meta .hljs-string,
+      .hljs-subst {
+        color: var(--tk-str);
+      }
+      .hljs-number,
+      .hljs-symbol,
+      .hljs-bullet,
+      .hljs-variable.constant_,
+      .hljs-attr,
+      .hljs-attribute {
+        color: var(--tk-num);
+      }
+      .hljs-comment,
+      .hljs-quote {
+        color: var(--tk-com);
+        font-style: italic;
+      }
+      .hljs-title,
+      .hljs-title.function_,
+      .hljs-title.class_,
+      .hljs-built_in,
+      .hljs-type,
+      .hljs-section {
+        color: var(--tk-fn);
+      }
+      .hljs-subst {
+        color: inherit;
+      }
+      .hljs-addition,
+      .hljs-deletion {
+        background: transparent;
+      }
       .l-add {
         background: var(--add);
         display: inline-block;
@@ -683,7 +727,8 @@
                    Kinds: Architecture | Business logic | Decision | Critical path | Process | Risk
           Snippet: escape HTML. Changed code is a REAL unified diff hunk copied from `git diff` / `gh pr diff`
                    (lines start with "+", "-" or " ", plus the "@@" line; "diff --git/---/+++" headers
-                   optional) in <pre class="snip"><code data-lang="diff" data-file="PATH">; unchanged code is plain.
+                   optional) in <pre class="snip"><code data-lang="diff" data-file="PATH"> (data-file is required: its
+                   extension picks the highlighting language); unchanged code is plain.
                    The page shows diffs with diff2html (CDN), unified or split, with toggles; offline it shows
                    the plain hunk. Copy buttons and syntax colors are added automatically.
           Diagram: <pre class="mermaid">SRC</pre>   (no visible source disclosure; the pre is the source and is shown as plain text only if rendering fails)<p class="note">note</p>
@@ -1057,6 +1102,30 @@
             diffs.push({ wrap: wrap, pre: pre, host: host, patch: patch });
           }
         });
+
+        /* Inline code gets the built-in highlighter too. */
+        [].forEach.call(document.querySelectorAll("code"), function (c) {
+          if (!c.closest("pre") && !c.closest(".dview")) c.innerHTML = hl(c.textContent);
+        });
+
+        /* Real highlight.js (CDN) for non-diff snippets; the tiny built-in highlighter is the fallback. */
+        function hljsSnippets() {
+          [].forEach.call(document.querySelectorAll("pre.snip code"), function (code) {
+            var lang = code.dataset.lang;
+            if (!lang || lang === "diff" || !window.hljs || !window.hljs.getLanguage(lang)) return;
+            code.innerHTML = window.hljs.highlight(code.dataset.raw, {
+              language: lang,
+              ignoreIllegals: true,
+            }).value;
+          });
+        }
+        [].forEach.call(document.querySelectorAll("pre.snip code"), function (code) {
+          code.dataset.raw = code.dataset.raw || code.textContent;
+        });
+        var hs = document.createElement("script");
+        hs.src = "https://cdn.jsdelivr.net/npm/@highlightjs/cdn-assets@11/highlight.min.js";
+        hs.onload = hljsSnippets;
+        document.head.appendChild(hs);
 
         /* Unified / split toggle: one global choice (remembered, default unified) plus one per snippet. */
         var D2H = "https://cdn.jsdelivr.net/npm/diff2html@3/bundles/",
