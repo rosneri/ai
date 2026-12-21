@@ -112,7 +112,7 @@ paraphrased), a file link with line number, and a small visual (see below):
 **Test coverage claims** ("covered by tests", "untested") must be verified first: open the test
 file and confirm it exercises that path. If you did not, write "tests not checked".
 
-**Every item gets its own small visual**, placed next to its text (the template's `.matter` grid),
+**Every item gets its own small visual**, placed between the snippet and the Details at full card width,
 so the reader sees the shape of the point and not only a paragraph. Pick the type that explains
 that item best, not one type for all. Visual type per item kind and the HTML/CSS `.mini` fallback: [item-visuals.md](item-visuals.md).
 Keep each under ~8 nodes, verified only, light `classDef` fills get `color:#1f2328`, plus a figcaption.
@@ -174,7 +174,7 @@ generated files into a repo you are only reviewing.
 - **Links.** Every file mention is an `<a>` that opens in the user's editor: `EDITOR_BASE` + an
   absolute path (starting with `/`) + `:<line>`, one slash after `file`, never two. Editor, path
   lookup, existence check, GitHub fallback and the Open file/Review buttons on every Change
-  impact item: [links.md](links.md). Change impact is the first section after the TL;DR.
+  impact item: [links.md](links.md). Section order: TL;DR, Journey, Change impact, What matters, Files, the rest.
 - **Render check.** Mermaid syntax errors break a diagram silently. If a headless browser or
   `mmdc` is available, render the page and fix any diagram that errors. If not, say "diagrams not
   render-checked". The page shows no diagram-source disclosure; if rendering fails the source shows as plain text.

@@ -169,11 +169,8 @@
         align-items: center;
         flex-wrap: wrap;
       }
-      .matter {
-        display: grid;
-        grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr);
-        gap: 16px;
-        align-items: start;
+      .matter > * {
+        min-width: 0;
       }
       #notaffected details.sec {
         margin-top: 12px;
@@ -328,13 +325,8 @@
         font-style: italic;
         flex-basis: 100%;
       }
-      @media (max-width: 900px) {
-        .matter {
-          display: block;
-        }
-        figure.viz {
-          margin-top: 10px;
-        }
+      figure.viz {
+        margin: 10px 0;
       }
       .size .bar {
         display: flex;
@@ -461,6 +453,15 @@
       }
       .snipwrap .dview {
         font-size: 12px;
+      }
+      .dview table {
+        font-size: inherit;
+      }
+      .dview td,
+      .dview th {
+        border-bottom: 0;
+        padding: 0;
+        vertical-align: baseline;
       }
       .dview .d2h-file-header {
         display: none;
@@ -638,12 +639,14 @@
           Matter:  <div class="card"> (add class "process" for Process items)
                      <h4><span class="chip high">High</span> Kind: title</h4>
                      <div class="matter">
-                       <div><ul class="pts"><li>what changed</li><li>why it matters</li><li>what to check</li></ul>
-                         <details class="more"><summary>Details</summary><p>the full explanation</p></details>
-                         <div class="snipwrap"><pre class="snip"><code data-lang="ts">snippet</code></pre></div>
-                         <a class="file" href="{{EDITOR_BASE}}{{ABS_PATH}}:LINE">path:line</a></div>
+                       <ul class="pts"><li>what changed</li><li>why it matters</li><li>what to check</li></ul>
+                       <div class="snipwrap"><pre class="snip"><code data-lang="ts">snippet</code></pre></div>
+                       <a class="file" href="{{EDITOR_BASE}}{{ABS_PATH}}:LINE">path:line</a>
                        <figure class="viz"> VISUAL <figcaption>visual type: what it shows</figcaption></figure>
+                       <details class="more"><summary>Details</summary><p>the full explanation</p></details>
                      </div></div>
+                   Order is fixed, top to bottom, all at full card width: bullets, snippet/diff, file link,
+                   the item's visual, then the collapsed Details.
                    Bullets: 2-4 short lines (under ~15 words each) that carry the message at a glance:
                      what changed, why it matters, what to check. The paragraph goes in "Details".
                    EVERY Matter card has its own visual, never text alone. VISUAL is either
@@ -723,6 +726,10 @@
           </div>
         </details>
 
+        <details class="sec" id="journey" open>
+          <summary>Journey</summary>
+          {{DIAGRAM_JOURNEY}}
+        </details>
         <details class="sec" id="impact" open>
           <summary>Change impact and risk</summary>
           <!-- {{DIAGRAM_IMPACT}}: blast-radius flowchart, then the table below, one row per modified thing -->
@@ -770,10 +777,6 @@
           <p class="skip">{{FILES_SKIP}}</p>
         </details>
 
-        <details class="sec" id="journey" open>
-          <summary>Journey</summary>
-          {{DIAGRAM_JOURNEY}}
-        </details>
         <details class="sec" id="arch" open>
           <summary>Architecture</summary>
           {{DIAGRAM_ARCH}}
