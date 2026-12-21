@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="en">
+<html lang="en" data-prg-chrome="">
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
@@ -207,6 +207,67 @@
       .meta {
         color: var(--mute);
         font-size: 13px;
+      }
+      .modes,
+      .paths,
+      .walknav {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 8px;
+        align-items: center;
+        margin: 14px 0 0;
+      }
+      .modes[hidden],
+      #human[hidden] {
+        display: none !important;
+      }
+      .modes button.on,
+      .paths button.on {
+        border-color: var(--accent);
+        color: var(--accent);
+        font-weight: 600;
+      }
+      #human {
+        margin-top: 18px;
+      }
+      body.human #human {
+        display: flex;
+        flex-direction: column;
+      }
+      body.human .walk:not([hidden]) {
+        height: calc(100vh - 260px);
+        max-height: calc(100vh - 260px);
+        overflow: auto;
+        padding-right: 8px;
+      }
+      .walk .step {
+        display: none;
+        margin-top: 8px;
+      }
+      .walk .step.on,
+      body.showall .walk .step {
+        display: block;
+      }
+      .walk .step h2 {
+        font-size: 20px;
+        margin: 0 0 10px;
+      }
+      body.human main > details.sec,
+      body.human #notaffected {
+        display: none;
+      }
+      body.detailed #human,
+      body.detailed #modes .paths {
+        display: none;
+      }
+      body.human #fold,
+      body.human #focusbtn,
+      body.human #diffview {
+        display: none;
+      }
+      body.showall .walknav #walkback,
+      body.showall .walknav #walknext {
+        display: none;
       }
       details.sec {
         margin-top: 28px;
@@ -801,6 +862,21 @@
         border-top: 1px solid var(--line);
         padding: 8px 0;
       }
+      #askpanel .item.copied {
+        opacity: 0.78;
+      }
+      #askpanel .copied-tag {
+        color: var(--lo);
+        font-size: 12px;
+        font-weight: 600;
+      }
+      #askpanel button:disabled {
+        opacity: 0.7;
+        cursor: default;
+      }
+      #askpanel button:disabled:hover {
+        border-color: var(--line);
+      }
       .askflash {
         outline: 2px solid var(--accent);
         outline-offset: 2px;
@@ -950,6 +1026,10 @@
           flex-wrap: wrap;
           gap: 4px;
         }
+        body.human .walk:not([hidden]) {
+          height: calc(100vh - 320px);
+          max-height: calc(100vh - 320px);
+        }
       }
       @media print {
         aside,
@@ -974,6 +1054,23 @@
         }
         details.sec {
           break-inside: avoid-page;
+        }
+        body.human main > details.sec,
+        body.human #notaffected,
+        .walknav,
+        .modes,
+        .paths {
+          display: none !important;
+        }
+        body.human #human,
+        body.human .walk,
+        body.human .walk .step {
+          display: block !important;
+        }
+        body.human .walk:not([hidden]) {
+          height: auto !important;
+          max-height: none !important;
+          overflow: visible !important;
         }
         .card,
         pre {
@@ -1028,6 +1125,32 @@
         </div>
         <div class="meta ws">{{WORKSPACE_LINK}}</div>
 
+        <div class="modes" id="modes">
+          <button type="button" data-mode="human">Human</button>
+          <button type="button" data-mode="detailed">Detailed</button>
+        </div>
+        <!-- HUMAN slots: Lesson and Story. See human-mode.md. Each path is 4-6
+             <section class="step"> blocks. Each step: h2 title, short bullets, one visual.
+             No unexplained code names in the first steps. Last step points at Detailed. -->
+        <div id="human">
+          <div class="paths" id="paths">
+            <button type="button" data-path="lesson">Lesson</button>
+            <button type="button" data-path="story">Story</button>
+          </div>
+          <div class="walk" id="lesson">
+            {{LESSON}}
+          </div>
+          <div class="walk" id="story" hidden>
+            {{STORY}}
+          </div>
+          <div class="walknav">
+            <button type="button" id="walkback">Back</button>
+            <span id="walkpos"></span>
+            <button type="button" id="walknext">Next</button>
+            <button type="button" id="walkall">Show all steps</button>
+          </div>
+        </div>
+
         <!--
           CONTENT SLOTS. Fill the {{PLACEHOLDERS}}; do not redesign the page.
           Links:   EDITOR_BASE (e.g. vscode://file, cursor://file) + ABS_PATH starting with "/": exactly one slash after "file". See links.md.
@@ -1081,8 +1204,8 @@
           Impact row "Why it is risky" cell (see impact-rows.md), a list in this order:
                    <ul><li><b>Risk:</b> one STE sentence: what fails, for whom, under which condition.</li>
                    <li>Hard to notice or undo: blast radius, reversibility, ordering or timing.</li></ul>
-                   A row with no real risk says "Low risk: reason". The snippet goes in the Go to cell.
-          Impact row "Go to" cell: the snippet that shows the cause (diff hunk) plus the Open file and Review buttons.
+                   A row with no real risk says "Low risk: reason".
+          Impact row "Go to" cell: only the Open file and Review buttons. No snippet and no diff.
           Impact row "What could go wrong" cell (see impact-rows.md): 1-3 <li> scenarios (trigger, failure, visible effect),
                    each ending with how it shows up (error, wrong data, silent) and what to check; inferred ones start with
                    <span class="chip medium">inferred</span>.
@@ -1282,6 +1405,21 @@
           <summary>Reviewer comments</summary>
           {{REVIEWER_COMMENTS}}
         </details>
+        <!-- SUGGESTIONS slot: fill only when the user asks for a code review (suggestions.md).
+             Otherwise keep the section, add data-na, write "Code review not requested."
+             Summary bar: <div class="rcbar"><span class="chip info">High: 1</span> ... </div>
+             Item (direct child, High first):
+             <div class="card sg">
+               <h4><span class="chip high">High</span> Bug: title</h4>
+               <ul class="pts"><li><b>Issue:</b> ...</li><li><b>Suggestion:</b> ...</li>
+                 <li><b>Context:</b> which guide item, risk or comment this uses</li></ul>
+               <div class="snipwrap"><pre class="snip"><code data-lang="ts">snippet</code></pre></div>
+               <a class="file" href="{{EDITOR_BASE}}{{ABS_PATH}}:LINE">path:line</a>
+             </div> -->
+        <details class="sec" id="suggestions" open>
+          <summary>Suggestions</summary>
+          {{SUGGESTIONS}}
+        </details>
         <!-- EXTRA_SECTIONS slot: optional extra sections when a visual or section makes the PR clearer
              (see extra-sections.md). Empty string when unused. One block per section:
              <details class="sec" id="extra-1" open><summary>Title</summary>BULLETS and a diagram</details>
@@ -1308,6 +1446,183 @@
         function isDark() {
           return root.dataset.theme !== "light";
         }
+
+        /* Human / Detailed, and Lesson / Story. One step at a time unless Show all. */
+        (function () {
+          var modes = document.getElementById("modes"),
+            human = document.getElementById("human"),
+            lesson = document.getElementById("lesson"),
+            story = document.getElementById("story"),
+            toc = document.getElementById("toc");
+          if (!modes || !human) return;
+          var MODE_KEY = "prg-mode:" + location.pathname,
+            PATH_KEY = "prg-path:" + location.pathname,
+            mode = localStorage.getItem(MODE_KEY) || "human",
+            path = localStorage.getItem(PATH_KEY) || "lesson",
+            at = 0,
+            showAll = false;
+          function walkRoot() {
+            return path === "story" ? story : lesson;
+          }
+          function steps() {
+            var root = walkRoot();
+            return root ? [].slice.call(root.querySelectorAll(".step")) : [];
+          }
+          function hasWalk() {
+            return (
+              (lesson && lesson.querySelector(".step")) ||
+              (story && story.querySelector(".step"))
+            );
+          }
+          function rebuildToc() {
+            if (!toc) return;
+            toc.textContent = "";
+            if (mode === "human" && hasWalk()) {
+              steps().forEach(function (s, i) {
+                var a = document.createElement("a");
+                a.href = "#" + (s.id || "step");
+                a.textContent = (s.querySelector("h2") || s).textContent.trim();
+                a.onclick = function (e) {
+                  e.preventDefault();
+                  at = i;
+                  showAll = false;
+                  document.body.classList.remove("showall");
+                  paint();
+                };
+                toc.appendChild(a);
+              });
+              return;
+            }
+            [].forEach.call(document.querySelectorAll("main > details.sec[id]"), function (s) {
+              if (s.id === "notaffected") return;
+              var a = document.createElement("a");
+              a.href = "#" + s.id;
+              a.textContent = s.querySelector("summary").textContent;
+              a.onclick = function (e) {
+                e.preventDefault();
+                s.open = true;
+                s.scrollIntoView({ block: "start" });
+              };
+              toc.appendChild(a);
+            });
+          }
+          function paint() {
+            if (!hasWalk()) {
+              mode = "detailed";
+              modes.hidden = true;
+            }
+            document.body.classList.toggle("human", mode === "human");
+            document.body.classList.toggle("detailed", mode !== "human");
+            document.body.classList.toggle("showall", showAll && mode === "human");
+            [].forEach.call(modes.querySelectorAll("button"), function (b) {
+              b.classList.toggle("on", b.dataset.mode === mode);
+            });
+            var paths = document.getElementById("paths");
+            if (paths) {
+              [].forEach.call(paths.querySelectorAll("button"), function (b) {
+                b.classList.toggle("on", b.dataset.path === path);
+              });
+            }
+            if (lesson) lesson.hidden = path !== "lesson";
+            if (story) story.hidden = path !== "story";
+            var list = steps(),
+              pos = document.getElementById("walkpos"),
+              back = document.getElementById("walkback"),
+              next = document.getElementById("walknext"),
+              all = document.getElementById("walkall");
+            if (at >= list.length) at = Math.max(0, list.length - 1);
+            list.forEach(function (s, i) {
+              s.classList.toggle("on", showAll || i === at);
+            });
+            if (pos) pos.textContent = list.length ? at + 1 + " / " + list.length : "";
+            if (back) back.disabled = at <= 0;
+            if (next) next.disabled = at >= list.length - 1;
+            if (all) all.textContent = showAll ? "One step at a time" : "Show all steps";
+            var pane = walkRoot();
+            if (pane && !showAll) pane.scrollTop = 0;
+            rebuildToc();
+            if (typeof window.__prgRedraw === "function") setTimeout(window.__prgRedraw, 30);
+          }
+          function typing(e) {
+            var t = e.target || {};
+            return /^(TEXTAREA|INPUT|SELECT)$/.test(t.tagName) || t.isContentEditable;
+          }
+          function detailedParts() {
+            return [].slice
+              .call(document.querySelectorAll("main > details.sec[id]"))
+              .filter(function (s) {
+                return s.id !== "notaffected";
+              });
+          }
+          function jumpDetailed(dir) {
+            var list = detailedParts();
+            if (!list.length) return;
+            var atSec = 0,
+              y = 90;
+            list.forEach(function (s, i) {
+              if (s.getBoundingClientRect().top <= y) atSec = i;
+            });
+            var next = Math.max(0, Math.min(list.length - 1, atSec + dir));
+            list[next].open = true;
+            list[next].scrollIntoView({ block: "start" });
+          }
+          function jumpHuman(dir) {
+            var list = steps();
+            if (!list.length) return;
+            if (showAll) showAll = false;
+            at = Math.max(0, Math.min(list.length - 1, at + dir));
+            paint();
+          }
+          document.addEventListener("keydown", function (e) {
+            if (e.altKey || e.ctrlKey || e.metaKey || e.shiftKey) return;
+            if (typing(e) || document.body.classList.contains("focus")) return;
+            if (e.key !== "ArrowLeft" && e.key !== "ArrowRight") return;
+            e.preventDefault();
+            var dir = e.key === "ArrowRight" ? 1 : -1;
+            if (mode === "human" && hasWalk()) jumpHuman(dir);
+            else jumpDetailed(dir);
+          });
+          modes.onclick = function (e) {
+            var b = e.target.closest("button[data-mode]");
+            if (!b) return;
+            mode = b.dataset.mode;
+            localStorage.setItem(MODE_KEY, mode);
+            paint();
+          };
+          var paths = document.getElementById("paths");
+          if (paths) {
+            paths.onclick = function (e) {
+              var b = e.target.closest("button[data-path]");
+              if (!b) return;
+              path = b.dataset.path;
+              at = 0;
+              localStorage.setItem(PATH_KEY, path);
+              paint();
+            };
+          }
+          var back = document.getElementById("walkback"),
+            next = document.getElementById("walknext"),
+            all = document.getElementById("walkall");
+          if (back)
+            back.onclick = function () {
+              if (at > 0) at--;
+              showAll = false;
+              paint();
+            };
+          if (next)
+            next.onclick = function () {
+              if (at < steps().length - 1) at++;
+              showAll = false;
+              paint();
+            };
+          if (all)
+            all.onclick = function () {
+              showAll = !showAll;
+              paint();
+            };
+          window.__prgRepaint = paint;
+          paint();
+        })();
 
         /* Severity order: High, Medium, Low, Info, whatever order the agent wrote. Stable. */
         var RANK = { high: 0, medium: 1, low: 2, info: 3 };
@@ -1339,6 +1654,7 @@
         [
           "#matters > .card",
           "#risks > .card",
+          "#suggestions > .card",
           "#impact table tr:not(:first-child)",
           "#impact .jump",
         ].forEach(function (q) {
@@ -1347,10 +1663,12 @@
 
         /* Sections marked data-na move to the collapsed group at the bottom. */
         var naGroup = document.getElementById("notaffected");
-        [].forEach.call(document.querySelectorAll("main > details.sec[data-na]"), function (d) {
-          naGroup.appendChild(d);
-          naGroup.hidden = false;
-        });
+        if (naGroup) {
+          [].forEach.call(document.querySelectorAll("main > details.sec[data-na]"), function (d) {
+            naGroup.appendChild(d);
+            naGroup.hidden = false;
+          });
+        }
 
         /* Table of contents from sections, with scroll highlighting. */
         var secs = [].slice.call(document.querySelectorAll("main > details.sec[id]")),
@@ -1405,6 +1723,7 @@
             io.observe(s);
           });
         }
+        if (typeof window.__prgRepaint === "function") window.__prgRepaint();
 
         /* Review buttons: open the target's closed sections, scroll to it, and flash it. */
         function goHash() {
@@ -1456,7 +1775,7 @@
         if (document.fonts && document.fonts.ready) document.fonts.ready.then(fitSize);
 
         /* Ask more: select text anywhere in the guide, add a question, copy all as markdown. */
-        [].forEach.call(document.querySelectorAll("#matters .card, #risks .card"), function (c, i) {
+        [].forEach.call(document.querySelectorAll("#matters .card, #risks .card, #suggestions .card"), function (c, i) {
           if (!c.id) c.id = "item-" + (i + 1);
         });
         (function () {
@@ -1650,27 +1969,38 @@
             pop.hidden = true;
             tip.hidden = true;
           }
-          function md() {
+          function mdOne(x) {
+            var r = x.ref || {};
+            return (
+              "- [" +
+              where(x) +
+              '] "' +
+              x.excerpt +
+              '"\n  Question: ' +
+              x.question.replace(/\n/g, "\n  ") +
+              "\n  Page: " +
+              pageLink(x) +
+              (r.editor ? "\n  Editor: " + r.editor : "")
+            );
+          }
+          function md(list) {
             return (
               "## Questions on " +
               document.title +
               "\n\n" +
-              qs
-                .map(function (x) {
-                  var r = x.ref || {};
-                  return (
-                    "- [" +
-                    where(x) +
-                    '] "' +
-                    x.excerpt +
-                    '"\n  Question: ' +
-                    x.question.replace(/\n/g, "\n  ") +
-                    "\n  Page: " +
-                    pageLink(x) +
-                    (r.editor ? "\n  Editor: " + r.editor : "")
-                  );
-                })
-                .join("\n")
+              (list || qs).map(mdOne).join("\n")
+            );
+          }
+          function pending() {
+            return qs.filter(function (x) {
+              return !x.copied;
+            });
+          }
+          function copyText(t) {
+            return (navigator.clipboard ? navigator.clipboard.writeText(t) : Promise.reject()).catch(
+              function () {
+                if (window.prompt("Copy questions", t) == null) return Promise.reject();
+              },
             );
           }
           /* Go to: open the section, scroll to the anchor, find the excerpt text, flash the spot. */
@@ -1712,6 +2042,7 @@
             panel.appendChild(el("b", "", "Questions (" + qs.length + ")"));
             qs.forEach(function (x, idx) {
               var it = el("div", "item");
+              if (x.copied) it.classList.add("copied");
               it.appendChild(el("div", "sec", where(x)));
               var links = el("div", "row"),
                 go = el("button", "", "Go to");
@@ -1726,10 +2057,24 @@
               }
               it.appendChild(links);
               it.appendChild(el("blockquote", "", x.excerpt));
-              var body = el("div", "", x.question),
-                row = el("div", "row"),
+              var body = el("div", "", x.question);
+              if (x.copied) {
+                var tag = el("span", "copied-tag", "Copied");
+                body.appendChild(document.createTextNode(" "));
+                body.appendChild(tag);
+              }
+              var row = el("div", "row"),
+                cp1 = el("button", "", "Copy"),
                 ed = el("button", "", "Edit"),
                 del = el("button", "", "Delete");
+              cp1.title = "Copy this question";
+              cp1.onclick = function () {
+                copyText(md([x])).then(function () {
+                  x.copied = true;
+                  save();
+                  renderPanel();
+                });
+              };
               ed.onclick = function () {
                 var ta = el("textarea");
                 ta.value = x.question;
@@ -1737,7 +2082,11 @@
                 row.textContent = "";
                 var ok = el("button", "", "Save");
                 ok.onclick = function () {
-                  if (ta.value.trim()) x.question = ta.value.trim();
+                  var next = ta.value.trim();
+                  if (next) {
+                    if (next !== x.question) x.copied = false;
+                    x.question = next;
+                  }
                   save();
                   renderPanel();
                 };
@@ -1749,28 +2098,34 @@
                 save();
                 renderPanel();
               };
+              row.appendChild(cp1);
               row.appendChild(ed);
               row.appendChild(del);
               it.appendChild(body);
               it.appendChild(row);
               panel.appendChild(it);
             });
-            var foot = el("div", "row"),
-              cp = el("button", "", "Copy questions"),
+            var left = pending(),
+              allCopied = qs.length && !left.length,
+              foot = el("div", "row"),
+              cp = el("button", "", allCopied ? "Copied" : "Copy questions"),
               cl = el("button", "", "Close");
+            if (allCopied) {
+              cp.disabled = true;
+              cp.title = "All questions already copied";
+            } else {
+              cp.title = "Copy questions that are not copied yet";
+            }
             cp.onclick = function () {
-              var t = md();
-              (navigator.clipboard ? navigator.clipboard.writeText(t) : Promise.reject()).then(
-                function () {
-                  cp.textContent = "Copied";
-                },
-                function () {
-                  window.prompt("Copy questions", t);
-                },
-              );
-              setTimeout(function () {
-                cp.textContent = "Copy questions";
-              }, 1400);
+              var list = pending();
+              if (!list.length) return;
+              copyText(md(list)).then(function () {
+                list.forEach(function (x) {
+                  x.copied = true;
+                });
+                save();
+                renderPanel();
+              });
             };
             cl.onclick = function () {
               panel.hidden = true;
@@ -2050,7 +2405,7 @@
         /* Safety net: a long paragraph becomes bullets, one sentence each. */
         [].forEach.call(
           document.querySelectorAll(
-            ".card p:not(.note):not(.na):not(.without), details.more p, #risks p, #notread p",
+            ".card p:not(.note):not(.na):not(.without), details.more p, #risks p, #suggestions p, #notread p",
           ),
           function (p) {
             var t = p.textContent;
@@ -2194,6 +2549,9 @@
           return el.textContent;
         });
         var mm;
+        window.__prgRedraw = function () {
+          draw();
+        };
         function draw() {
           if (!mm) return;
           mm.initialize({
@@ -2212,6 +2570,7 @@
             console.warn("mermaid render error", e);
             root.classList.remove("mm-wait");
           });
+          window.__prgRedraw = draw;
         }
 
         /* Buttons on the diagram nodes themselves. Each .jump[data-node|data-label] names a node

@@ -10,8 +10,9 @@ This is a subset of the rules. It is not a check against the full STE dictionary
 - Do not write a paragraph longer than 2 short sentences. If in doubt, use bullets.
 - Use `label: value` where it helps: `Risk: double charge on retry`.
 - Put the point first, then the detail.
-- This applies to every block: TL;DR, Why this task (the summary is 1 short sentence), impact notes,
+- This applies to every block: Human lesson and story steps, TL;DR, Why this task (the summary is 1 short sentence), impact notes,
   What matters bullets and Details, Risks, questions for the author, Not read, Safe to skip.
+- Human mode: first steps use plain names. A code name comes after the picture that explains it.
 
 ## STE rules to follow
 
