@@ -139,6 +139,21 @@
       .skip {
         color: var(--mute);
       }
+      .na {
+        color: var(--mute);
+        font-style: italic;
+        border: 1px dashed var(--line);
+        border-radius: 8px;
+        padding: 10px 14px;
+      }
+      .note {
+        color: var(--mute);
+        font-size: 13px;
+        margin: 6px 0 0;
+      }
+      .process {
+        border-left: 4px solid var(--med);
+      }
     </style>
   </head>
   <body>
@@ -151,14 +166,14 @@
         <a href="#tldr">TL;DR</a><a href="#matters">What matters</a><a href="#files">Files</a
         ><a href="#journey">Journey</a><a href="#arch">Architecture</a
         ><a href="#data">Data &amp; domain</a><a href="#modules">Modules</a><a href="#api">API</a
-        ><a href="#risks">Risks</a>
+        ><a href="#risks">Risks</a><a href="#notread">Not read</a>
       </nav>
 
       <h2 id="tldr">TL;DR</h2>
       <div class="card tldr">{{TLDR}}</div>
 
       <h2 id="matters">What matters</h2>
-      <!-- One .card per item: kind (Architecture | Business logic | Decision | Critical path | Risk), why it matters,
+      <!-- Kinds: Architecture | Business logic | Decision | Critical path | Process (use <div class="card process">) | Risk. One .card per item: why it matters,
        a snippet <pre class="snip"><code>...</code></pre>, and a link <a class="file" href="vscode://file/ABS/PATH:LINE">path:line</a> -->
       {{MATTERS}}
 
@@ -183,6 +198,8 @@
       <h3 class="skip">Safe to skip</h3>
       <p class="skip">{{FILES_SKIP}}</p>
 
+      <!-- Diagram block: <pre class="mermaid">SRC</pre><details class="src"><summary>Diagram source</summary><pre>SRC</pre></details><p class="note">one-line note</p>
+           Unaffected diagram: <p class="na">Not affected by this PR.</p> -->
       <h2 id="journey">Journey</h2>
       {{DIAGRAM_JOURNEY}}
       <h2 id="arch">Architecture</h2>
@@ -193,6 +210,9 @@
       {{DIAGRAM_MODULES}}
       <h2 id="api">API endpoints</h2>
       {{API_TABLE}}
+
+      <h2 id="notread">Not read</h2>
+      <p class="skip">{{NOT_READ}}</p>
 
       <h2 id="risks">Risks and open questions</h2>
       {{RISKS}}
