@@ -178,7 +178,7 @@ generated files into a repo you are only reviewing.
 - **Links.** Every file mention is an `<a>` that opens in the user's editor: `EDITOR_BASE` + an
   absolute path (starting with `/`) + `:<line>`, one slash after `file`, never two. Editor, path
   lookup, existence check, GitHub fallback, the ticket workspace link and the Open file/Review
-  buttons: [links.md](links.md). Section order: TL;DR, Why this task, Journey, Change impact, What matters, Files, the rest, then optional extras ([extra-sections.md](extra-sections.md)). Impact graph: [layers.md](layers.md).
+  buttons: [links.md](links.md). Section order: TL;DR, Why this task, Journey, Change impact, What matters, Files, the rest, Reviewer comments ([reviewer-comments.md](reviewer-comments.md)), then optional extras ([extra-sections.md](extra-sections.md)). Impact graph: [layers.md](layers.md).
 - **Render check.** Mermaid syntax errors break a diagram silently. If a headless browser or
   `mmdc` is available, render the page and fix any diagram that errors. If not, say "diagrams not
   render-checked". The page shows no diagram-source disclosure; if rendering fails the source shows as plain text.
