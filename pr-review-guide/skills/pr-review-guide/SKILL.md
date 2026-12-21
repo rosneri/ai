@@ -122,7 +122,7 @@ Keep each under ~8 nodes, verified only, light `classDef` fills get `color:#1f23
 If the PR description states a decision or risk, attribute it; if you are inferring, say
 "inferred". End with 2–5 **questions worth asking the author**: things the code cannot answer.
 
-**Style:** short bullets everywhere, no long paragraphs: [writing-style.md](writing-style.md).
+**Style:** short bullets, Simplified Technical English rules, no long paragraphs: [writing-style.md](writing-style.md).
 
 If the PR is small and trivial, say so in the TL;DR and keep the guide short. Do not inflate.
 
@@ -173,7 +173,7 @@ redesign the page. Write a single self-contained file:
 repo (`~/pr-review-guides/`) unless the current directory is the user's own repo; never write
 generated files into a repo you are only reviewing.
 
-- Keep section order and anchors; replace every `{{PLACEHOLDER}}`. A section that is entirely
+- Keep section order and anchors; replace every `{{PLACEHOLDER}}`. Reader tool: [ask-more.md](ask-more.md). A section that is entirely
   "Not affected by this PR" gets `data-na` on its `<details>` tag: the page moves it to the end.
 - **Links.** Every file mention is an `<a>` that opens in the user's editor: `EDITOR_BASE` + an
   absolute path (starting with `/`) + `:<line>`, one slash after `file`, never two. Editor, path
