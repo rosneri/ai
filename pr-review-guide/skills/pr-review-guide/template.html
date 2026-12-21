@@ -197,6 +197,37 @@
       .btn:hover {
         border-color: var(--accent);
       }
+      .mm-wait pre.mermaid:not([data-processed]) {
+        color: transparent;
+      }
+      pre.mermaid {
+        position: relative;
+      }
+      button.nodeact {
+        position: absolute;
+        padding: 0 6px;
+        line-height: 16px;
+        font-size: 13px;
+        border-radius: 9px;
+        color: var(--accent);
+        z-index: 2;
+      }
+      .nodepop {
+        position: absolute;
+        z-index: 10;
+        background: var(--card);
+        border: 1px solid var(--accent);
+        border-radius: 8px;
+        padding: 8px 10px;
+        font-size: 13px;
+        display: flex;
+        gap: 6px;
+        align-items: center;
+        box-shadow: 0 4px 16px rgba(0, 0, 0, 0.4);
+      }
+      p.jump.done {
+        display: none;
+      }
       p.jump {
         margin: 4px 0;
         font-size: 13px;
@@ -551,6 +582,13 @@
         .dview .d2h-file-side-diff {
           overflow: visible;
         }
+        button.nodeact,
+        .nodepop {
+          display: none !important;
+        }
+        p.jump.done {
+          display: block;
+        }
         a.file::after {
           content: none;
         }
@@ -599,7 +637,7 @@
                    Bullets: 2-4 short lines (under ~15 words each) that carry the message at a glance:
                      what changed, why it matters, what to check. The paragraph goes in "Details".
                    EVERY Matter card has its own visual, never text alone. VISUAL is either
-                     Mermaid (compact, under ~8 nodes): <pre class="mermaid">SRC</pre><details class="src"><summary>Diagram source</summary><pre>SRC</pre></details>
+                     Mermaid (compact, under ~8 nodes): <pre class="mermaid">SRC</pre>   (no visible source disclosure; the pre is the source and is shown as plain text only if rendering fails)
                      or, when Mermaid cannot express it, an HTML/CSS annotated mini diagram:
                      <div class="mini"><span class="box changed">A</span><span class="arrow">→</span><span class="box added">B</span><span class="tag">annotation</span></div>
                      (box classes: changed | added | removed; plain box = unchanged)
@@ -609,7 +647,7 @@
                    optional) in <pre class="snip"><code data-lang="diff" data-file="PATH">; unchanged code is plain.
                    The page shows diffs with diff2html (CDN), unified or split, with toggles; offline it shows
                    the plain hunk. Copy buttons and syntax colors are added automatically.
-          Diagram: <pre class="mermaid">SRC</pre><details class="src"><summary>Diagram source</summary><pre>SRC</pre></details><p class="note">note</p>
+          Diagram: <pre class="mermaid">SRC</pre>   (no visible source disclosure; the pre is the source and is shown as plain text only if rendering fails)<p class="note">note</p>
                    Unaffected: <p class="na">Not affected by this PR.</p>
           File row: <tr id="f-SLUG"><td><a class="file" href="{{EDITOR_BASE}}{{ABS_PATH}}:1">path</a></td><td>why</td><td>look for</td></tr>
                    (SLUG = the path lowercased with every non-alphanumeric run replaced by "-"; every file row has this id)
@@ -617,7 +655,8 @@
                    <span class="acts"><a class="btn" href="{{EDITOR_BASE}}{{ABS_PATH}}:LINE">Open file</a><a class="btn" href="#f-SLUG">Review</a></span>
                    "Open file" = editor link at the coupling point (GitHub link if the path is missing on disk).
                    "Review" only when the file has a row in Files (read closely or skim); it scrolls to that row.
-                   Graph nodes and temporal items get a line below the diagram: <p class="jump"><b>NodeName</b> <span class="acts">...</span></p>
+                   Graph nodes and temporal items get a line below the diagram: <p class="jump" data-node="MERMAID_ID" (or data-label="visible text" for sequence diagrams)><b>NodeName</b> <span class="acts">...</span></p>
+                   The page overlays a ⋯ button on that node of the rendered diagram (popover with these links); the line is the fallback.
         -->
 
         <details class="sec" id="tldr" open>
@@ -1050,17 +1089,117 @@
             el.removeAttribute("data-processed");
             el.textContent = sources[i];
           });
-          mm.run({ querySelector: "pre.mermaid" }).catch(function (e) {
+          mm.run({ querySelector: "pre.mermaid" }).then(attachNodeActions, function (e) {
             console.warn("mermaid render error", e);
+            root.classList.remove("mm-wait");
           });
         }
+
+        /* Buttons on the diagram nodes themselves. Each p.jump[data-node|data-label] names a node
+           (Mermaid id, or its visible text); after rendering, a small "⋯" button is overlaid on that
+           node and opens a popover with the line's Open file / Review links. Overlay only: labels
+           stay plain text. The p.jump list remains as the fallback (hidden once overlaid). */
+        var pop;
+        function closePop() {
+          if (pop) pop.remove();
+          pop = null;
+        }
+        function findNode(svg, j) {
+          if (j.dataset.node) {
+            var gs = [].slice.call(svg.querySelectorAll("g.node")),
+              re = new RegExp("flowchart-" + j.dataset.node + "-\\d+$");
+            for (var k = 0; k < gs.length; k++) if (re.test(gs[k].id)) return gs[k];
+          }
+          var want = (j.dataset.label || j.dataset.node || "").trim(),
+            ts = [].slice.call(svg.querySelectorAll("text, foreignObject, .nodeLabel"));
+          var best = null;
+          for (var i = 0; i < ts.length; i++)
+            if (
+              want &&
+              ts[i].textContent.trim() === want &&
+              (!best || ts[i].getBoundingClientRect().top < best.getBoundingClientRect().top)
+            )
+              best = ts[i];
+          return best;
+        }
+        function place() {
+          [].forEach.call(document.querySelectorAll("button.nodeact"), function (b) {
+            var box = b._host.getBoundingClientRect(),
+              r = b._node.getBoundingClientRect();
+            b.style.left = r.right - box.left + b._host.scrollLeft - 10 + "px";
+            b.style.top = r.top - box.top + b._host.scrollTop - 8 + "px";
+          });
+        }
+        function attachNodeActions() {
+          closePop();
+          [].forEach.call(document.querySelectorAll("button.nodeact"), function (b) {
+            b.remove();
+          });
+          [].forEach.call(
+            document.querySelectorAll("p.jump[data-node], p.jump[data-label]"),
+            function (j) {
+              var sec = j.closest("details.sec"),
+                hosts = sec ? [].slice.call(sec.querySelectorAll("pre.mermaid")) : [];
+              for (var i = 0; i < hosts.length; i++) {
+                var svg = hosts[i].querySelector("svg"),
+                  node = svg && findNode(svg, j);
+                if (!node) continue;
+                var b = document.createElement("button");
+                b.className = "nodeact";
+                b.textContent = "⋯";
+                b.title = "Open file / Review: " + j.textContent.trim().split("\n")[0];
+                b._host = hosts[i];
+                b._node = node;
+                b.onclick = function (ev) {
+                  ev.stopPropagation();
+                  closePop();
+                  pop = document.createElement("div");
+                  pop.className = "nodepop";
+                  var t = document.createElement("b");
+                  t.textContent = j.querySelector("b").textContent;
+                  pop.appendChild(t);
+                  [].forEach.call(j.querySelectorAll("a.btn"), function (a) {
+                    var c = a.cloneNode(true);
+                    c.onclick = closePop;
+                    pop.appendChild(c);
+                  });
+                  document.body.appendChild(pop);
+                  var r = ev.currentTarget.getBoundingClientRect();
+                  pop.style.left = Math.max(8, r.left + scrollX - 40) + "px";
+                  pop.style.top = r.bottom + scrollY + 4 + "px";
+                };
+                hosts[i].appendChild(b);
+                node.style.cursor = "pointer";
+                node.addEventListener(
+                  "click",
+                  b.onclick.bind(null, { stopPropagation: function () {}, currentTarget: b }),
+                );
+                j.classList.add("done");
+                break;
+              }
+            },
+          );
+          place();
+        }
+        document.addEventListener("click", closePop);
+        document.addEventListener("keydown", function (e) {
+          if (e.key === "Escape") closePop();
+        });
+        window.addEventListener("resize", place);
+        [].forEach.call(document.querySelectorAll("details.sec"), function (d) {
+          d.addEventListener("toggle", place);
+        });
         if (sources.length) {
+          /* Source text stays invisible while Mermaid renders; it shows only if rendering fails. */
+          root.classList.add("mm-wait");
           import("https://cdn.jsdelivr.net/npm/mermaid@11/dist/mermaid.esm.min.mjs").then(
             function (m) {
               mm = m.default;
               draw();
             },
-            function () {},
+            function () {
+              root.classList.remove("mm-wait");
+            },
           );
         }
 
