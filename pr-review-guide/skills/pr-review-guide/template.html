@@ -269,6 +269,23 @@
           background: transparent;
         }
       }
+      .card .lines,
+      .lines {
+        white-space: pre-line;
+      }
+      .tldr ul.pts {
+        margin: 0;
+        font-size: 16px;
+      }
+      ul.pts.skip {
+        color: var(--mute);
+      }
+      details.more ul.pts {
+        margin: 6px 0 0;
+        font-size: 14px;
+        line-height: 1.65;
+        max-width: 80ch;
+      }
       ul.pts {
         margin: 0 0 8px;
         padding-left: 20px;
@@ -763,6 +780,10 @@
                    Still write them in severity order.
           Why:     {{WHY_BULLETS}} = 2-4 <li>; start each with <span class="chip low">stated</span>,
                    <span class="chip medium">inferred</span> or <span class="chip info">not stated</span>. See why-this-task.md.
+          Writing: no long paragraphs. TLDR, FILES_SKIP, NOT_READ, RISKS and the Details are lists of <li>,
+                   one idea each (about 15 words max); "label: value" where it helps; line breaks are kept
+                   (white-space: pre-line). See writing-style.md. A paragraph over 2 sentences is split
+                   into bullets by the page, but write bullets yourself.
           Chips:   <span class="chip high|medium|low|info">High</span>   (importance or risk level)
           Matter:  <div class="card"> (add class "process" for Process items)
                      <h4><span class="chip high">High</span> Kind: title</h4>
@@ -771,7 +792,7 @@
                        <div class="snipwrap"><pre class="snip"><code data-lang="ts">snippet</code></pre></div>
                        <a class="file" href="{{EDITOR_BASE}}{{ABS_PATH}}:LINE">path:line</a>
                        <figure class="viz"> VISUAL <figcaption>visual type: what it shows</figcaption></figure>
-                       <details class="more"><summary>Details</summary><p>the full explanation</p></details>
+                       <details class="more"><summary>Details</summary><ul class="pts"><li>one idea per bullet</li></ul></details>
                      </div></div>
                    Order is fixed, top to bottom, all at full card width: bullets, snippet/diff, file link,
                    the item's visual, then the collapsed Details.
@@ -803,7 +824,11 @@
 
         <details class="sec" id="tldr" open>
           <summary>TL;DR</summary>
-          <div class="card tldr">{{TLDR}}</div>
+          <div class="card tldr">
+            <ul class="pts">
+              {{TLDR}}
+            </ul>
+          </div>
           <div class="card size">
             <div>
               <b>Size:</b> {{SIZE_FILES}} files, <span class="add">+{{SIZE_ADD}}</span> /
@@ -938,7 +963,9 @@
             {{FILES_SKIM}}
           </table>
           <h3 class="skip">Safe to skip</h3>
-          <p class="skip">{{FILES_SKIP}}</p>
+          <ul class="pts skip">
+            {{FILES_SKIP}}
+          </ul>
         </details>
 
         <details class="sec" id="arch" open>
@@ -963,7 +990,9 @@
         </details>
         <details class="sec" id="notread" open>
           <summary>Not read</summary>
-          <p class="skip">{{NOT_READ}}</p>
+          <ul class="pts skip">
+            {{NOT_READ}}
+          </ul>
         </details>
         <details class="sec" id="notaffected" hidden>
           <summary>Not affected by this PR</summary>
@@ -1220,6 +1249,27 @@
             diffs.push({ wrap: wrap, pre: pre, host: host, patch: patch });
           }
         });
+
+        /* Safety net: a long paragraph becomes bullets, one sentence each. */
+        [].forEach.call(
+          document.querySelectorAll(
+            ".card p:not(.note):not(.na):not(.without), details.more p, #risks p, #notread p",
+          ),
+          function (p) {
+            var t = p.textContent;
+            if (t.length < 180 || p.closest("details.src, .size")) return;
+            var parts = p.innerHTML.split(/(?<=[.!?])\s+(?=[A-Z<])/);
+            if (parts.length < 3) return;
+            var ul = document.createElement("ul");
+            ul.className = "pts";
+            parts.forEach(function (x) {
+              var li = document.createElement("li");
+              li.innerHTML = x;
+              ul.appendChild(li);
+            });
+            p.parentNode.replaceChild(ul, p);
+          },
+        );
 
         /* Inline code gets the built-in highlighter too. */
         [].forEach.call(document.querySelectorAll("code"), function (c) {

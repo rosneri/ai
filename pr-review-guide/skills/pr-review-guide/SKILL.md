@@ -122,6 +122,8 @@ Keep each under ~8 nodes, verified only, light `classDef` fills get `color:#1f23
 If the PR description states a decision or risk, attribute it; if you are inferring, say
 "inferred". End with 2–5 **questions worth asking the author**: things the code cannot answer.
 
+**Style:** short bullets everywhere, no long paragraphs: [writing-style.md](writing-style.md).
+
 If the PR is small and trivial, say so in the TL;DR and keep the guide short. Do not inflate.
 
 ## Step 4b — Trace change impact
