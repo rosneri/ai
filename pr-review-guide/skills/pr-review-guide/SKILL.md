@@ -93,7 +93,7 @@ snippet of the most telling lines. Every file named anywhere in the guide is a l
 
 Write 3–8 items, most important first. Each has a kind, a plain-language explanation of what it is
 and why it matters, a **code snippet** (3–12 lines, verbatim, trimmed to the relevant lines, never
-paraphrased), and a file link with line number:
+paraphrased), a file link with line number, and a small visual (see below):
 
 - **Architecture**: structural change, new boundary, dependency direction, layering
 - **Business logic**: the rules the change encodes or alters, stated as rules a product person
@@ -107,6 +107,25 @@ paraphrased), and a file link with line number:
 
 **Test coverage claims** ("covered by tests", "untested") must be verified first: open the test
 file and confirm it exercises that path. If you did not, write "tests not checked".
+
+**Every item gets its own small visual**, placed next to its text (the template's `.matter` grid),
+so the reader sees the shape of the point and not only a paragraph. Pick the type that explains
+that item best, not one type for all:
+
+- Architecture: `flowchart` of only the touched components, changed/added nodes colored
+- Business logic: before/after rule as a decision `flowchart`, or `stateDiagram-v2` for states
+- Decision: two-branch `flowchart`, chosen path vs. dashed alternative, cost on the rejected edge
+- Critical path: mini `sequenceDiagram` end to end, `Note over` on the costly step
+- Process: ordered `flowchart` of gates and rollout steps
+- Risk: small blast-radius `flowchart` (trigger, affected, containment) with `classDef high/medium/low`
+
+Keep each item visual compact: under ~8 nodes, short labels, one idea. It illustrates the item and
+does not replace the full diagrams in Step 5. If Mermaid cannot express the point (a layout, a
+before/after of values, a tiny table-like comparison), use the template's HTML/CSS **mini
+diagram** (`.mini` boxes, arrows and a tag line, with `changed`/`added`/`removed` box classes). If a
+visual would be invented (nothing verified to draw), draw only what you saw, mark the rest
+`inferred` and dashed, and never leave the item without one. Add a one-line figcaption naming the
+visual type.
 
 If the PR description states a decision or risk, attribute it; if you are inferring, say
 "inferred". End with 2–5 **questions worth asking the author**: things the code cannot answer.

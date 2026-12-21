@@ -169,6 +169,72 @@
         align-items: center;
         flex-wrap: wrap;
       }
+      .matter {
+        display: grid;
+        grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr);
+        gap: 16px;
+        align-items: start;
+      }
+      figure.viz {
+        margin: 0;
+        min-width: 0;
+      }
+      figure.viz .mermaid {
+        padding: 8px;
+        font-size: 12px;
+      }
+      figure.viz .mermaid svg {
+        max-width: 100%;
+        height: auto;
+      }
+      figure.viz figcaption {
+        color: var(--mute);
+        font-size: 12px;
+        margin-top: 4px;
+      }
+      .mini {
+        background: var(--card);
+        border: 1px solid var(--line);
+        border-radius: 8px;
+        padding: 12px;
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        gap: 8px;
+        font-size: 12px;
+      }
+      .mini .box {
+        border: 1px solid var(--line);
+        border-radius: 6px;
+        padding: 4px 8px;
+        background: var(--bg);
+      }
+      .mini .box.changed {
+        border: 2px solid var(--med);
+      }
+      .mini .box.added {
+        border: 2px solid var(--lo);
+      }
+      .mini .box.removed {
+        border: 2px dashed var(--hi);
+        text-decoration: line-through;
+      }
+      .mini .arrow {
+        color: var(--mute);
+      }
+      .mini .tag {
+        color: var(--mute);
+        font-style: italic;
+        flex-basis: 100%;
+      }
+      @media (max-width: 900px) {
+        .matter {
+          display: block;
+        }
+        figure.viz {
+          margin-top: 10px;
+        }
+      }
       .tldr {
         font-size: 16px;
       }
@@ -391,9 +457,18 @@
           CONTENT SLOTS. Fill the {{PLACEHOLDERS}}; do not redesign the page.
           Chips:   <span class="chip high|medium|low|info">High</span>   (importance or risk level)
           Matter:  <div class="card"> (add class "process" for Process items)
-                     <h4><span class="chip high">High</span> Kind: title</h4> <p>why it matters</p>
-                     <div class="snipwrap"><pre class="snip"><code data-lang="ts">snippet</code></pre></div>
-                     <a class="file" href="vscode://file/ABS/PATH:LINE">path:line</a></div>
+                     <h4><span class="chip high">High</span> Kind: title</h4>
+                     <div class="matter">
+                       <div><p>why it matters</p>
+                         <div class="snipwrap"><pre class="snip"><code data-lang="ts">snippet</code></pre></div>
+                         <a class="file" href="vscode://file/ABS/PATH:LINE">path:line</a></div>
+                       <figure class="viz"> VISUAL <figcaption>visual type: what it shows</figcaption></figure>
+                     </div></div>
+                   EVERY Matter card has its own visual, never text alone. VISUAL is either
+                     Mermaid (compact, under ~8 nodes): <pre class="mermaid">SRC</pre><details class="src"><summary>Diagram source</summary><pre>SRC</pre></details>
+                     or, when Mermaid cannot express it, an HTML/CSS annotated mini diagram:
+                     <div class="mini"><span class="box changed">A</span><span class="arrow">→</span><span class="box added">B</span><span class="tag">annotation</span></div>
+                     (box classes: changed | added | removed; plain box = unchanged)
                    Kinds: Architecture | Business logic | Decision | Critical path | Process | Risk
           Snippet: escape HTML; for diffs prefix lines with "+ " / "- " and set data-lang="diff".
                    Copy buttons and syntax colors are added automatically.
