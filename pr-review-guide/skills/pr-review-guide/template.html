@@ -377,8 +377,11 @@
       .btn:hover {
         border-color: var(--accent);
       }
-      .mm-wait pre.mermaid:not([data-processed]) {
+      pre.mermaid:not(.mm-ready):not(.mm-fail) {
         color: transparent;
+      }
+      pre.mermaid:not(.mm-ready):not(.mm-fail) svg {
+        visibility: hidden;
       }
       pre.mermaid {
         position: relative;
@@ -1129,16 +1132,19 @@
           <button type="button" data-mode="human">Human</button>
           <button type="button" data-mode="detailed">Detailed</button>
         </div>
-        <!-- HUMAN slots: Lesson and Story. See human-mode.md. Each path is 4-6
+        <!-- HUMAN slots: Lesson, Story, and Technical. See human-mode.md. Each path is 4-6
              <section class="step"> blocks. Each step: h2 title, short bullets, one visual.
-             No unexplained code names in the first steps. Last step points at Detailed. -->
+             Lesson and Story use plain names first. Technical may name files and functions
+             after a plain sentence, with one short code note. Last step points at Detailed. -->
         <div id="human">
           <div class="paths" id="paths">
             <button type="button" data-path="lesson">Lesson</button>
             <button type="button" data-path="story">Story</button>
+            <button type="button" data-path="technical">Technical</button>
           </div>
           <div class="walk" id="lesson">{{LESSON}}</div>
           <div class="walk" id="story" hidden>{{STORY}}</div>
+          <div class="walk" id="technical" hidden>{{TECHNICAL}}</div>
           <div class="walknav">
             <button type="button" id="walkback">Back</button>
             <span id="walkpos"></span>
@@ -1443,12 +1449,13 @@
           return root.dataset.theme !== "light";
         }
 
-        /* Human / Detailed, and Lesson / Story. One step at a time unless Show all. */
+        /* Human / Detailed, and Lesson / Story / Technical. One step at a time unless Show all. */
         (function () {
           var modes = document.getElementById("modes"),
             human = document.getElementById("human"),
             lesson = document.getElementById("lesson"),
             story = document.getElementById("story"),
+            technical = document.getElementById("technical"),
             toc = document.getElementById("toc");
           if (!modes || !human) return;
           var MODE_KEY = "prg-mode:" + location.pathname,
@@ -1457,17 +1464,20 @@
             path = localStorage.getItem(PATH_KEY) || "lesson",
             at = 0,
             showAll = false;
+          function hasSteps(root) {
+            return !!(root && root.querySelector(".step"));
+          }
           function walkRoot() {
-            return path === "story" ? story : lesson;
+            if (path === "technical") return technical;
+            if (path === "story") return story;
+            return lesson;
           }
           function steps() {
             var root = walkRoot();
             return root ? [].slice.call(root.querySelectorAll(".step")) : [];
           }
           function hasWalk() {
-            return (
-              (lesson && lesson.querySelector(".step")) || (story && story.querySelector(".step"))
-            );
+            return hasSteps(lesson) || hasSteps(story) || hasSteps(technical);
           }
           function rebuildToc() {
             if (!toc) return;
@@ -1513,13 +1523,17 @@
               b.classList.toggle("on", b.dataset.mode === mode);
             });
             var paths = document.getElementById("paths");
+            if (path === "technical" && !hasSteps(technical))
+              path = hasSteps(story) ? "story" : "lesson";
             if (paths) {
               [].forEach.call(paths.querySelectorAll("button"), function (b) {
+                if (b.dataset.path === "technical") b.hidden = !hasSteps(technical);
                 b.classList.toggle("on", b.dataset.path === path);
               });
             }
             if (lesson) lesson.hidden = path !== "lesson";
             if (story) story.hidden = path !== "story";
+            if (technical) technical.hidden = path !== "technical";
             var list = steps(),
               pos = document.getElementById("walkpos"),
               back = document.getElementById("walkback"),
@@ -1530,8 +1544,8 @@
               s.classList.toggle("on", showAll || i === at);
             });
             if (pos) pos.textContent = list.length ? at + 1 + " / " + list.length : "";
-            if (back) back.disabled = at <= 0;
-            if (next) next.disabled = at >= list.length - 1;
+            if (back) back.disabled = at <= 0 && !canOpenPrevPath();
+            if (next) next.disabled = at >= list.length - 1 && !canOpenNextPath();
             if (all) all.textContent = showAll ? "One step at a time" : "Show all steps";
             var pane = walkRoot();
             if (pane && !showAll) pane.scrollTop = 0;
@@ -1561,10 +1575,47 @@
             list[next].open = true;
             list[next].scrollIntoView({ block: "start" });
           }
+          function canOpenNextPath() {
+            if (path === "lesson") return hasSteps(story) || hasSteps(technical);
+            if (path === "story") return hasSteps(technical);
+            return false;
+          }
+          function openNextPath() {
+            if (path === "lesson" && hasSteps(story)) path = "story";
+            else if ((path === "lesson" || path === "story") && hasSteps(technical))
+              path = "technical";
+            else return;
+            at = 0;
+            localStorage.setItem(PATH_KEY, path);
+          }
+          function canOpenPrevPath() {
+            if (path === "technical") return hasSteps(story) || hasSteps(lesson);
+            if (path === "story") return hasSteps(lesson);
+            return false;
+          }
+          function openPrevPath() {
+            if (path === "technical" && hasSteps(story)) path = "story";
+            else if ((path === "technical" || path === "story") && hasSteps(lesson))
+              path = "lesson";
+            else return;
+            var prev = steps();
+            at = Math.max(0, prev.length - 1);
+            localStorage.setItem(PATH_KEY, path);
+          }
           function jumpHuman(dir) {
             var list = steps();
             if (!list.length) return;
             if (showAll) showAll = false;
+            if (dir > 0 && at >= list.length - 1) {
+              if (canOpenNextPath()) openNextPath();
+              paint();
+              return;
+            }
+            if (dir < 0 && at <= 0) {
+              if (canOpenPrevPath()) openPrevPath();
+              paint();
+              return;
+            }
             at = Math.max(0, Math.min(list.length - 1, at + dir));
             paint();
           }
@@ -1601,12 +1652,15 @@
           if (back)
             back.onclick = function () {
               if (at > 0) at--;
+              else if (canOpenPrevPath()) openPrevPath();
               showAll = false;
               paint();
             };
           if (next)
             next.onclick = function () {
-              if (at < steps().length - 1) at++;
+              var list = steps();
+              if (at < list.length - 1) at++;
+              else if (canOpenNextPath()) openNextPath();
               showAll = false;
               paint();
             };
@@ -1616,6 +1670,30 @@
               paint();
             };
           window.__prgRepaint = paint;
+          window.__prgOpenHash = function (el) {
+            var step = el.classList.contains("step") ? el : el.closest && el.closest(".step");
+            if (human.contains(el)) {
+              mode = "human";
+              localStorage.setItem(MODE_KEY, mode);
+              if (step) {
+                path =
+                  technical && technical.contains(step)
+                    ? "technical"
+                    : story && story.contains(step)
+                      ? "story"
+                      : "lesson";
+                localStorage.setItem(PATH_KEY, path);
+                var i = steps().indexOf(step);
+                if (i >= 0) at = i;
+                showAll = false;
+              }
+              paint();
+              return;
+            }
+            mode = "detailed";
+            localStorage.setItem(MODE_KEY, mode);
+            paint();
+          };
           paint();
         })();
 
@@ -1724,6 +1802,14 @@
         function goHash() {
           var el = location.hash.length > 1 && document.getElementById(location.hash.slice(1));
           if (!el) return;
+          if (typeof window.__prgOpenHash === "function") window.__prgOpenHash(el);
+          else {
+            var human = document.getElementById("human");
+            if (!(human && (el === human || human.contains(el)))) {
+              var detailed = document.querySelector('#modes button[data-mode="detailed"]');
+              if (detailed) detailed.click();
+            }
+          }
           for (var p = el.parentElement; p; p = p.parentElement)
             if (p.tagName === "DETAILS") p.open = true;
           el.scrollIntoView({ block: "center" });
@@ -2540,31 +2626,109 @@
         }
 
         /* Mermaid: loads from a CDN once; without network the source <details> remains. Theme follows dark mode. */
-        var sources = [].map.call(document.querySelectorAll("pre.mermaid"), function (el) {
+        var diagrams = [].slice.call(document.querySelectorAll("pre.mermaid"));
+        var sources = diagrams.map(function (el) {
           return el.textContent;
         });
         var mm;
+        var drawing = false;
+        var drawAgain = false;
+        var drawnTheme = "";
         window.__prgRedraw = function () {
           draw();
         };
+        function diagramVisible(el) {
+          if (el.closest("[hidden]")) return false;
+          var step = el.closest(".step");
+          if (
+            step &&
+            !document.body.classList.contains("showall") &&
+            !step.classList.contains("on")
+          )
+            return false;
+          var walk = el.closest(".walk");
+          if (walk && walk.hidden) return false;
+          if (document.body.classList.contains("human") && el.closest("main > details.sec"))
+            return false;
+          var box = el.getClientRects();
+          return box.length > 0;
+        }
+        function markDiagram(el, ok) {
+          el.classList.toggle("mm-ready", ok);
+          el.classList.toggle("mm-fail", !ok);
+        }
         function draw() {
           if (!mm) return;
+          if (drawing) {
+            drawAgain = true;
+            return;
+          }
+          drawing = true;
+          var theme = isDark() ? "dark" : "default";
+          var themeChanged = drawnTheme !== "" && drawnTheme !== theme;
+          drawnTheme = theme;
           mm.initialize({
             startOnLoad: false,
-            theme: isDark() ? "dark" : "default",
+            theme: theme,
             securityLevel: "strict",
             fontFamily: "system-ui, sans-serif",
             flowchart: { htmlLabels: true, padding: 14, wrappingWidth: 280, useMaxWidth: true },
             sequence: { wrap: true, width: 200, actorMargin: 60, useMaxWidth: true },
           });
-          [].forEach.call(document.querySelectorAll("pre.mermaid"), function (el, i) {
+          var jobs = [];
+          diagrams.forEach(function (el, i) {
+            var ready =
+              el.classList.contains("mm-ready") &&
+              el.querySelector("svg") &&
+              !el.querySelector(".error-icon");
+            if (!themeChanged && ready) return;
+            if (!diagramVisible(el)) {
+              if (el.querySelector(".error-icon") || !ready) {
+                el.classList.remove("mm-ready", "mm-fail");
+                el.removeAttribute("data-processed");
+                el.textContent = sources[i];
+              }
+              return;
+            }
+            el.classList.remove("mm-ready", "mm-fail");
             el.removeAttribute("data-processed");
             el.textContent = sources[i];
+            jobs.push(el);
           });
-          mm.run({ querySelector: "pre.mermaid" }).then(attachNodeActions, function (e) {
-            console.warn("mermaid render error", e);
-            root.classList.remove("mm-wait");
-          });
+          var run = jobs.length ? mm.run({ nodes: jobs, suppressErrors: true }) : Promise.resolve();
+          run
+            .then(
+              function () {
+                jobs.forEach(function (el, n) {
+                  var i = diagrams.indexOf(el);
+                  var ok = el.querySelector("svg") && !el.querySelector(".error-icon");
+                  if (!ok && i >= 0) {
+                    el.removeAttribute("data-processed");
+                    el.textContent = sources[i];
+                  }
+                  markDiagram(el, !!ok);
+                });
+                attachNodeActions();
+              },
+              function (e) {
+                console.warn("mermaid render error", e);
+                jobs.forEach(function (el) {
+                  var i = diagrams.indexOf(el);
+                  if (i >= 0) {
+                    el.removeAttribute("data-processed");
+                    el.textContent = sources[i];
+                  }
+                  markDiagram(el, false);
+                });
+              },
+            )
+            .then(function () {
+              drawing = false;
+              if (drawAgain) {
+                drawAgain = false;
+                draw();
+              }
+            });
           window.__prgRedraw = draw;
         }
 
@@ -2695,18 +2859,22 @@
         });
         window.addEventListener("resize", place);
         [].forEach.call(document.querySelectorAll("details.sec"), function (d) {
-          d.addEventListener("toggle", place);
+          d.addEventListener("toggle", function () {
+            place();
+            if (d.open) draw();
+          });
         });
         if (sources.length) {
-          /* Source text stays invisible while Mermaid renders; it shows only if rendering fails. */
-          root.classList.add("mm-wait");
+          /* Source stays hidden until a diagram renders. A failed diagram shows its source. */
           import("https://cdn.jsdelivr.net/npm/mermaid@11/dist/mermaid.esm.min.mjs").then(
             function (m) {
               mm = m.default;
               draw();
             },
             function () {
-              root.classList.remove("mm-wait");
+              diagrams.forEach(function (el) {
+                el.classList.add("mm-fail");
+              });
             },
           );
         }

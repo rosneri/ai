@@ -4,7 +4,8 @@
 Keeps <title> and <main>. Replaces head, sidebar, and scripts from template.html.
 Also applies small content migrations that the current template expects:
 section classes, the Not affected group, the Suggestions slot, Go to cells
-without diffs, and a Human-mode shell when the guide has no Lesson or Story yet.
+without diffs, a Human-mode shell when the guide has no Lesson or Story yet,
+and an empty Technical path when that walk is missing.
 
 Usage:
   python3 refresh.py [--dry-run] [--no-backup] [PATH ...]
@@ -63,9 +64,11 @@ HUMAN_BLOCK = """        <div class="modes" id="modes">
           <div class="paths" id="paths">
             <button type="button" data-path="lesson">Lesson</button>
             <button type="button" data-path="story">Story</button>
+            <button type="button" data-path="technical">Technical</button>
           </div>
           <div class="walk" id="lesson"></div>
           <div class="walk" id="story" hidden></div>
+          <div class="walk" id="technical" hidden></div>
           <div class="walknav">
             <button type="button" id="walkback">Back</button>
             <span id="walkpos"></span>
@@ -164,9 +167,28 @@ def ensure_notaffected(main: str) -> str:
     return main.replace("</main>", NOTAFFECTED_BLOCK + "      </main>", 1)
 
 
+def ensure_technical(main: str) -> str:
+    if not re.search(r'\bid="human"', main):
+        return main
+    if 'data-path="story"' in main and 'data-path="technical"' not in main:
+        main = main.replace(
+            '<button type="button" data-path="story">Story</button>',
+            '<button type="button" data-path="story">Story</button>\n'
+            '            <button type="button" data-path="technical">Technical</button>',
+            1,
+        )
+    if not re.search(r'\bid="technical"', main) and '<div class="walknav">' in main:
+        main = main.replace(
+            '<div class="walknav">',
+            '<div class="walk" id="technical" hidden></div>\n          <div class="walknav">',
+            1,
+        )
+    return main
+
+
 def ensure_human(main: str) -> str:
     if re.search(r'\bid="human"', main):
-        return main
+        return ensure_technical(main)
     if re.search(r'<div class="meta ws">.*?</div>', main, re.S):
         return re.sub(
             r'(<div class="meta ws">.*?</div>)',
@@ -175,7 +197,9 @@ def ensure_human(main: str) -> str:
             count=1,
             flags=re.S,
         )
-    return re.sub(r"(<main\b[^>]*>)", r"\1\n" + HUMAN_BLOCK, main, count=1)
+    return ensure_technical(
+        re.sub(r"(<main\b[^>]*>)", r"\1\n" + HUMAN_BLOCK, main, count=1)
+    )
 
 
 def upgrade_main(main: str) -> str:

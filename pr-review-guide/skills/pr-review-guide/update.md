@@ -31,7 +31,7 @@ guide the local branch, not only the pushed PR head. Say so in the header.
 
 ## No PR diff
 
-Do not reread the PR. Do not rewrite Lesson, Story, or Detailed content.
+Do not reread the PR. Do not rewrite Lesson, Story, Technical, or Detailed content.
 
 If the template chrome changed (`data-prg-chrome` on `<html>` differs from
 `refresh.py`, or chrome is missing): run [refresh.md](refresh.md) on that file.
@@ -39,8 +39,9 @@ If the template chrome changed (`data-prg-chrome` on `<html>` differs from
 If the template is already current: leave the file. Reply with the path and
 that the guide is already at this SHA.
 
-Refresh cannot invent Lesson or Story. An old guide with no steps stays
-Detailed until a scratch run.
+Refresh cannot invent Lesson, Story, or Technical steps. An old guide with no
+steps stays Detailed until a scratch run. A guide with Lesson and Story keeps
+those paths. Add Technical steps only when the user asks.
 
 ## Incremental diff
 
@@ -66,4 +67,4 @@ Do not silently rebuild. Rebuild only if the user asks from scratch.
 ## Scratch
 
 A scratch run ignores the existing content and writes a new guide from the
-full current diff, including Lesson and Story.
+full current diff, including Lesson, Story, and Technical.
