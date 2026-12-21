@@ -418,6 +418,25 @@
       .snipwrap button:focus {
         opacity: 1;
       }
+      .snipwrap .dview {
+        font-size: 12px;
+      }
+      .dview .d2h-file-header {
+        display: none;
+      }
+      .dview .d2h-wrapper {
+        text-align: left;
+      }
+      .dview .d2h-file-wrapper {
+        margin-bottom: 0;
+        border-radius: 6px;
+      }
+      .dview .d2h-file-side-diff {
+        overflow-x: auto;
+      }
+      .snipwrap button.viewtoggle {
+        right: 60px;
+      }
       .l-add {
         background: var(--add);
         display: inline-block;
@@ -529,6 +548,9 @@
         .mermaid {
           break-inside: avoid;
         }
+        .dview .d2h-file-side-diff {
+          overflow: visible;
+        }
         a.file::after {
           content: none;
         }
@@ -542,6 +564,9 @@
         <nav id="toc"></nav>
         <div class="tools">
           <button id="theme" title="Switch between dark and light">Light mode</button>
+          <button id="diffview" hidden title="Show all diffs split (side by side) or unified">
+            Split diffs
+          </button>
           <button id="fold" title="Expand or collapse all sections">Fold all</button>
           <button onclick="print()" title="Print or save as PDF">Print</button>
         </div>
@@ -579,8 +604,11 @@
                      <div class="mini"><span class="box changed">A</span><span class="arrow">→</span><span class="box added">B</span><span class="tag">annotation</span></div>
                      (box classes: changed | added | removed; plain box = unchanged)
                    Kinds: Architecture | Business logic | Decision | Critical path | Process | Risk
-          Snippet: escape HTML; for diffs prefix lines with "+ " / "- " and set data-lang="diff".
-                   Copy buttons and syntax colors are added automatically.
+          Snippet: escape HTML. Changed code is a REAL unified diff hunk copied from `git diff` / `gh pr diff`
+                   (lines start with "+", "-" or " ", plus the "@@" line; "diff --git/---/+++" headers
+                   optional) in <pre class="snip"><code data-lang="diff" data-file="PATH">; unchanged code is plain.
+                   The page shows diffs with diff2html (CDN), unified or split, with toggles; offline it shows
+                   the plain hunk. Copy buttons and syntax colors are added automatically.
           Diagram: <pre class="mermaid">SRC</pre><details class="src"><summary>Diagram source</summary><pre>SRC</pre></details><p class="note">note</p>
                    Unaffected: <p class="na">Not affected by this PR.</p>
           File row: <tr id="f-SLUG"><td><a class="file" href="{{EDITOR_BASE}}{{ABS_PATH}}:1">path</a></td><td>why</td><td>look for</td></tr>
@@ -866,15 +894,31 @@
           }
           return out + esc(line.slice(last));
         }
+        /* Diffs are real git diff hunks. Fallback (offline): the plain unified hunk below. With
+           diff2html loaded from the CDN, each diff snippet can be shown unified or split. */
+        var diffs = [];
+        function isHdr(l) {
+          return /^(diff --git|index |--- |\+\+\+ |new file|deleted file|similarity|rename )/.test(
+            l,
+          );
+        }
         [].forEach.call(document.querySelectorAll("pre.snip code"), function (code) {
           var raw = code.textContent,
             diff = code.dataset.lang === "diff";
           code.innerHTML = raw
             .split("\n")
             .map(function (l) {
-              var body = diff && /^[+-] /.test(l) ? l.slice(2) : l,
-                cls = diff ? (l[0] === "+" ? "l-add" : l[0] === "-" ? "l-del" : "") : "";
-              var h = hl(diff && /^[+-] /.test(l) ? l[0] + " " + body : l);
+              var cls = "",
+                h;
+              if (diff && isHdr(l)) {
+                cls = "tk-com";
+                return '<span class="tk-com">' + esc(l) + "</span>";
+              }
+              if (diff && /^@@/.test(l)) return '<span class="tk-fn">' + esc(l) + "</span>";
+              if (diff) {
+                cls = l[0] === "+" ? "l-add" : l[0] === "-" ? "l-del" : "";
+                h = esc(l[0] || "") + hl(l.slice(1));
+              } else h = hl(l);
               return cls ? '<span class="' + cls + '">' + h + "</span>" : h;
             })
             .join("\n");
@@ -888,11 +932,15 @@
           }
           var b = document.createElement("button");
           b.textContent = "Copy";
+          b.className = "copy";
           b.onclick = function () {
             var text = raw
               .split("\n")
+              .filter(function (l) {
+                return !(diff && (isHdr(l) || /^@@/.test(l)));
+              })
               .map(function (l) {
-                return diff ? l.replace(/^[+-] /, "") : l;
+                return diff ? l.replace(/^[+\- ]/, "") : l;
               })
               .join("\n");
             (navigator.clipboard ? navigator.clipboard.writeText(text) : Promise.reject()).then(
@@ -908,7 +956,83 @@
             }, 1400);
           };
           wrap.appendChild(b);
+          if (diff) {
+            var host = document.createElement("div");
+            host.className = "dview";
+            host.hidden = true;
+            wrap.appendChild(host);
+            var patch = raw;
+            if (!/^(diff --git|--- )/m.test(patch)) {
+              var f = code.dataset.file || "file";
+              patch = "--- a/" + f + "\n+++ b/" + f + "\n" + patch;
+            }
+            diffs.push({ wrap: wrap, pre: pre, host: host, patch: patch });
+          }
         });
+
+        /* Unified / split toggle: one global choice (remembered, default unified) plus one per snippet. */
+        var D2H = "https://cdn.jsdelivr.net/npm/diff2html@3/bundles/",
+          d2hReady = false,
+          gview = localStorage.getItem("prg-diff") === "split" ? "split" : "unified",
+          gb = document.getElementById("diffview");
+        function viewOf(d) {
+          return d.wrap.dataset.view || gview;
+        }
+        function drawDiff(d) {
+          if (!d2hReady) return;
+          var v = viewOf(d);
+          d.host.innerHTML = "";
+          new window.Diff2HtmlUI(d.host, d.patch, {
+            drawFileList: false,
+            outputFormat: v === "split" ? "side-by-side" : "line-by-line",
+            matching: "lines",
+            highlight: true,
+            colorScheme: isDark() ? "dark" : "light",
+          }).draw();
+          d.host.hidden = false;
+          d.pre.hidden = true;
+          d.tb.textContent = v === "split" ? "Unified" : "Split";
+        }
+        function drawAllDiffs() {
+          diffs.forEach(drawDiff);
+          gb.textContent = gview === "split" ? "Unified diffs" : "Split diffs";
+        }
+        gb.onclick = function () {
+          gview = gview === "split" ? "unified" : "split";
+          localStorage.setItem("prg-diff", gview);
+          diffs.forEach(function (d) {
+            delete d.wrap.dataset.view;
+          });
+          drawAllDiffs();
+        };
+        diffs.forEach(function (d) {
+          var tb = document.createElement("button");
+          tb.className = "viewtoggle";
+          tb.hidden = true;
+          tb.onclick = function () {
+            d.wrap.dataset.view = viewOf(d) === "split" ? "unified" : "split";
+            drawDiff(d);
+          };
+          d.wrap.appendChild(tb);
+          d.tb = tb;
+        });
+        if (diffs.length) {
+          var css = document.createElement("link");
+          css.rel = "stylesheet";
+          css.href = D2H.replace("bundles/", "bundles/css/") + "diff2html.min.css";
+          document.head.appendChild(css);
+          var sc = document.createElement("script");
+          sc.src = D2H + "js/diff2html-ui.min.js";
+          sc.onload = function () {
+            d2hReady = true;
+            gb.hidden = false;
+            diffs.forEach(function (d) {
+              d.tb.hidden = false;
+            });
+            drawAllDiffs();
+          };
+          document.head.appendChild(sc);
+        }
 
         /* Mermaid: loads from a CDN once; without network the source <details> remains. Theme follows dark mode. */
         var sources = [].map.call(document.querySelectorAll("pre.mermaid"), function (el) {
@@ -949,6 +1073,7 @@
           localStorage.setItem("prg-theme", next);
           tb.textContent = next === "dark" ? "Light mode" : "Dark mode";
           draw();
+          if (typeof drawAllDiffs === "function") drawAllDiffs();
         };
       })();
     </script>

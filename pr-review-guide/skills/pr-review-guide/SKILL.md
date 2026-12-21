@@ -48,11 +48,8 @@ flowchart LR
   PR's title/description). State which diff you used and why.
 - Split the changed files into **source** and **test** lists first (by path convention:
   `test/`, `tests/`, `__tests__/`, `*.spec.*`, `*.test.*`). Read source before tests.
-- **Size block** (TL;DR area): from `git diff --numstat`, sum files and added/removed lines for
-  Source, Tests (path conventions above plus `e2e/`, `fixtures/`, `__mocks__/`, `*_test.*`,
-  `test_*.py`) and Config/docs/generated. Shares are of added + removed lines, summing to 100.
-  Fill every `SIZE_`/`SRC_`/`TEST_`/`OTHER_`/`PCT_`/`NT_` slot (**Without tests** = Source + Config),
-  `SIZE_RULE`, and `TEST_FILE_LIST`.
+- **Size block** (source/tests/config split, "Without tests") and **snippets as real diff hunks**
+  (rendered unified or split): [size-and-diffs.md](size-and-diffs.md).
 - Record the head SHA; the guide is a snapshot of it and says so.
 - Very large diff (over ~100 files or ~5k lines): say so, work from `--stat` plus the
   highest-signal files (Step 3), and state what was not read. Never pretend full coverage.
@@ -118,8 +115,7 @@ file and confirm it exercises that path. If you did not, write "tests not checke
 **Every item gets its own small visual**, placed next to its text (the template's `.matter` grid),
 so the reader sees the shape of the point and not only a paragraph. Pick the type that explains
 that item best, not one type for all. Visual type per item kind and the HTML/CSS `.mini` fallback: [item-visuals.md](item-visuals.md).
-Keep each under ~8 nodes, draw only what you verified, give every light `classDef` fill
-`color:#1f2328`, and add a one-line figcaption.
+Keep each under ~8 nodes, verified only, light `classDef` fills get `color:#1f2328`, plus a figcaption.
 
 If the PR description states a decision or risk, attribute it; if you are inferring, say
 "inferred". End with 2–5 **questions worth asking the author**: things the code cannot answer.
