@@ -1137,12 +1137,8 @@
             <button type="button" data-path="lesson">Lesson</button>
             <button type="button" data-path="story">Story</button>
           </div>
-          <div class="walk" id="lesson">
-            {{LESSON}}
-          </div>
-          <div class="walk" id="story" hidden>
-            {{STORY}}
-          </div>
+          <div class="walk" id="lesson">{{LESSON}}</div>
+          <div class="walk" id="story" hidden>{{STORY}}</div>
           <div class="walknav">
             <button type="button" id="walkback">Back</button>
             <span id="walkpos"></span>
@@ -1470,8 +1466,7 @@
           }
           function hasWalk() {
             return (
-              (lesson && lesson.querySelector(".step")) ||
-              (story && story.querySelector(".step"))
+              (lesson && lesson.querySelector(".step")) || (story && story.querySelector(".step"))
             );
           }
           function rebuildToc() {
@@ -1775,9 +1770,12 @@
         if (document.fonts && document.fonts.ready) document.fonts.ready.then(fitSize);
 
         /* Ask more: select text anywhere in the guide, add a question, copy all as markdown. */
-        [].forEach.call(document.querySelectorAll("#matters .card, #risks .card, #suggestions .card"), function (c, i) {
-          if (!c.id) c.id = "item-" + (i + 1);
-        });
+        [].forEach.call(
+          document.querySelectorAll("#matters .card, #risks .card, #suggestions .card"),
+          function (c, i) {
+            if (!c.id) c.id = "item-" + (i + 1);
+          },
+        );
         (function () {
           var KEY = "prg-ask:" + location.pathname,
             main = document.querySelector("main"),
@@ -1985,10 +1983,7 @@
           }
           function md(list) {
             return (
-              "## Questions on " +
-              document.title +
-              "\n\n" +
-              (list || qs).map(mdOne).join("\n")
+              "## Questions on " + document.title + "\n\n" + (list || qs).map(mdOne).join("\n")
             );
           }
           function pending() {
@@ -1997,11 +1992,11 @@
             });
           }
           function copyText(t) {
-            return (navigator.clipboard ? navigator.clipboard.writeText(t) : Promise.reject()).catch(
-              function () {
-                if (window.prompt("Copy questions", t) == null) return Promise.reject();
-              },
-            );
+            return (
+              navigator.clipboard ? navigator.clipboard.writeText(t) : Promise.reject()
+            ).catch(function () {
+              if (window.prompt("Copy questions", t) == null) return Promise.reject();
+            });
           }
           /* Go to: open the section, scroll to the anchor, find the excerpt text, flash the spot. */
           function goTo(x) {
