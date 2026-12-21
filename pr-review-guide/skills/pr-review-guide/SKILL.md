@@ -91,8 +91,9 @@ snippet of the most telling lines. Every file named anywhere in the guide is a l
 
 ## Step 4 — Explain what matters
 
-Write 3–8 items, most important first. Each has a kind, a plain-language explanation of what it is
-and why it matters, a **code snippet** (3–12 lines, verbatim, trimmed to the relevant lines, never
+Write 3–8 items, most important first. Each has a kind, **2–4 short bullets** (under ~15 words: what changed, why it matters, what to
+check) that carry the message at a glance, the plain-language explanation as a secondary
+**Details** paragraph, a **code snippet** (3–12 lines, verbatim, trimmed to the relevant lines, never
 paraphrased), a file link with line number, and a small visual (see below):
 
 - **Architecture**: structural change, new boundary, dependency direction, layering
@@ -110,9 +111,7 @@ file and confirm it exercises that path. If you did not, write "tests not checke
 
 **Every item gets its own small visual**, placed next to its text (the template's `.matter` grid),
 so the reader sees the shape of the point and not only a paragraph. Pick the type that explains
-that item best, not one type for all:
-
-Visual type per item kind and the HTML/CSS `.mini` fallback: [item-visuals.md](item-visuals.md).
+that item best, not one type for all. Visual type per item kind and the HTML/CSS `.mini` fallback: [item-visuals.md](item-visuals.md).
 Keep each under ~8 nodes, draw only what you verified, give every light `classDef` fill
 `color:#1f2328`, and add a one-line figcaption.
 
