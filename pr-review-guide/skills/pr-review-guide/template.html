@@ -295,6 +295,46 @@
           margin-top: 10px;
         }
       }
+      .size .bar {
+        display: flex;
+        height: 14px;
+        border-radius: 7px;
+        overflow: hidden;
+        background: var(--line);
+        margin: 8px 0;
+      }
+      .size .bar span {
+        display: block;
+        min-width: 2px;
+      }
+      .size .s-src {
+        background: var(--accent);
+      }
+      .size .s-test {
+        background: var(--med);
+      }
+      .size .s-other {
+        background: var(--mute);
+      }
+      .size table {
+        width: auto;
+        min-width: 60%;
+      }
+      .size td.num {
+        text-align: right;
+        font-variant-numeric: tabular-nums;
+      }
+      .size .dot {
+        display: inline-block;
+        width: 10px;
+        height: 10px;
+        border-radius: 3px;
+        margin-right: 6px;
+      }
+      .size .without {
+        margin: 8px 0 4px;
+        font-size: 16px;
+      }
       .tldr {
         font-size: 16px;
       }
@@ -509,7 +549,7 @@
       <main>
         <h1>{{TITLE}}</h1>
         <div class="meta">
-          {{PR_REF}} · {{LINK_MODE}} · {{BASE}} ← {{HEAD}} · {{STATS}} · reviewed at {{SHA}}
+          {{PR_REF}} · {{LINK_MODE}} · {{BASE}} ← {{HEAD}} · reviewed at {{SHA}}
         </div>
 
         <!--
@@ -555,6 +595,55 @@
         <details class="sec" id="tldr" open>
           <summary>TL;DR</summary>
           <div class="card tldr">{{TLDR}}</div>
+          <div class="card size">
+            <div>
+              <b>Size:</b> {{SIZE_FILES}} files, <span class="lo">+{{SIZE_ADD}}</span> /
+              <span class="hi">-{{SIZE_DEL}}</span> lines
+            </div>
+            <div class="bar" title="Share of added + removed lines">
+              <span class="s-src" style="width: {{PCT_SRC}}%"></span
+              ><span class="s-test" style="width: {{PCT_TEST}}%"></span
+              ><span class="s-other" style="width: {{PCT_OTHER}}%"></span>
+            </div>
+            <table>
+              <tr>
+                <th>Kind</th>
+                <th>Files</th>
+                <th>Added</th>
+                <th>Removed</th>
+                <th>Share</th>
+              </tr>
+              <tr>
+                <td><span class="dot s-src"></span>Source</td>
+                <td class="num">{{SRC_FILES}}</td>
+                <td class="num">+{{SRC_ADD}}</td>
+                <td class="num">-{{SRC_DEL}}</td>
+                <td class="num">{{PCT_SRC}}%</td>
+              </tr>
+              <tr>
+                <td><span class="dot s-test"></span>Tests</td>
+                <td class="num">{{TEST_FILES}}</td>
+                <td class="num">+{{TEST_ADD}}</td>
+                <td class="num">-{{TEST_DEL}}</td>
+                <td class="num">{{PCT_TEST}}%</td>
+              </tr>
+              <tr>
+                <td><span class="dot s-other"></span>Config, docs, generated</td>
+                <td class="num">{{OTHER_FILES}}</td>
+                <td class="num">+{{OTHER_ADD}}</td>
+                <td class="num">-{{OTHER_DEL}}</td>
+                <td class="num">{{PCT_OTHER}}%</td>
+              </tr>
+            </table>
+            <p class="without">
+              <b>Without tests:</b> {{NT_FILES}} files, +{{NT_ADD}} / -{{NT_DEL}}
+            </p>
+            <details class="src">
+              <summary>How files were classified as tests</summary>
+              <p>{{SIZE_RULE}}</p>
+              <p>Counted as tests: {{TEST_FILE_LIST}}</p>
+            </details>
+          </div>
         </details>
 
         <details class="sec" id="impact" open>

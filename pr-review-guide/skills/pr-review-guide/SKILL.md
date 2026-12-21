@@ -48,6 +48,11 @@ flowchart LR
   PR's title/description). State which diff you used and why.
 - Split the changed files into **source** and **test** lists first (by path convention:
   `test/`, `tests/`, `__tests__/`, `*.spec.*`, `*.test.*`). Read source before tests.
+- **Size block** (TL;DR area): from `git diff --numstat`, sum files and added/removed lines for
+  Source, Tests (path conventions above plus `e2e/`, `fixtures/`, `__mocks__/`, `*_test.*`,
+  `test_*.py`) and Config/docs/generated. Shares are of added + removed lines, summing to 100.
+  Fill every `SIZE_`/`SRC_`/`TEST_`/`OTHER_`/`PCT_`/`NT_` slot (**Without tests** = Source + Config),
+  `SIZE_RULE`, and `TEST_FILE_LIST`.
 - Record the head SHA; the guide is a snapshot of it and says so.
 - Very large diff (over ~100 files or ~5k lines): say so, work from `--stat` plus the
   highest-signal files (Step 3), and state what was not read. Never pretend full coverage.
