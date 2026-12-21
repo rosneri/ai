@@ -112,20 +112,9 @@ file and confirm it exercises that path. If you did not, write "tests not checke
 so the reader sees the shape of the point and not only a paragraph. Pick the type that explains
 that item best, not one type for all:
 
-- Architecture: `flowchart` of only the touched components, changed/added nodes colored
-- Business logic: before/after rule as a decision `flowchart`, or `stateDiagram-v2` for states
-- Decision: two-branch `flowchart`, chosen path vs. dashed alternative, cost on the rejected edge
-- Critical path: mini `sequenceDiagram` end to end, `Note over` on the costly step
-- Process: ordered `flowchart` of gates and rollout steps
-- Risk: small blast-radius `flowchart` (trigger, affected, containment) with `classDef high/medium/low`
-
-Keep each item visual compact: under ~8 nodes, short labels, one idea. It illustrates the item and
-does not replace the full diagrams in Step 5. If Mermaid cannot express the point (a layout, a
-before/after of values, a tiny table-like comparison), use the template's HTML/CSS **mini
-diagram** (`.mini` boxes, arrows and a tag line, with `changed`/`added`/`removed` box classes). If a
-visual would be invented (nothing verified to draw), draw only what you saw, mark the rest
-`inferred` and dashed, and never leave the item without one. Add a one-line figcaption naming the
-visual type.
+Visual type per item kind and the HTML/CSS `.mini` fallback: [item-visuals.md](item-visuals.md).
+Keep each under ~8 nodes, draw only what you verified, give every light `classDef` fill
+`color:#1f2328`, and add a one-line figcaption.
 
 If the PR description states a decision or risk, attribute it; if you are inferring, say
 "inferred". End with 2–5 **questions worth asking the author**: things the code cannot answer.
@@ -155,21 +144,13 @@ budget stopped you, say which edges you did not follow (they go in **Not read**)
 
 Use Mermaid. Include only diagrams the PR actually warrants; for each skipped one, write "Not
 affected by this PR" under its heading rather than dropping the heading. Show **what the PR
-changes**: mark new/changed nodes (`classDef changed fill:#ffd8a8`; new: `classDef added fill:#b2f2bb`).
+changes**: mark new/changed nodes (`classDef changed fill:#ffd8a8,color:#1f2328`; new: `classDef added fill:#b2f2bb,color:#1f2328`).
 **Journey** with no user flow (backend-only phase): draw the one verified flow the PR changes and
 say so in the note; add a dashed `inferred` later flow only if the PR description names it.
 **DB / API sections** with no schema or contract change: write "Not affected" plus one line
-naming the tables or endpoints that are merely touched. Change-impact colors: `classDef high fill:#ffc9c9,stroke:#cf222e; classDef medium fill:#ffec99,stroke:#9a6700; classDef low fill:#b2f2bb,stroke:#1a7f37; classDef changed stroke-width:3px`. Keep each diagram under ~15 nodes; split rather than cram.
+naming the tables or endpoints that are merely touched. Change-impact colors: `classDef high fill:#ffc9c9,stroke:#cf222e,color:#1f2328; classDef medium fill:#ffec99,stroke:#9a6700,color:#1f2328; classDef low fill:#b2f2bb,stroke:#1a7f37,color:#1f2328; classDef changed stroke-width:3px`. **Every `classDef` with a light fill must set `color:#1f2328`** (dark text), or labels are unreadable in the dark theme; this applies to the per-item visuals too. Keep each diagram under ~15 nodes; split rather than cram.
 
-| Visual              | Mermaid type                            | Shows                                                                                                                                                                               |
-| ------------------- | --------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Journey             | `sequenceDiagram` (or `journey`)        | One representative request/user flow across actors and services, end to end                                                                                                         |
-| Architecture        | `flowchart` with `subgraph` per layer   | Components touched and how they connect; changed vs. added vs. unchanged                                                                                                            |
-| DB and domain model | `erDiagram` / `classDiagram`            | New or changed tables, columns, relations, entities, value objects; migration                                                                                                       |
-| Modules involved    | `flowchart` of packages/directories     | Which modules changed and the dependencies between them                                                                                                                             |
-| Change impact       | `flowchart` blast radius                | Changed nodes at the center, direct then indirect dependents around them, edges labelled calls/reads/emits, node color by risk (`classDef high/medium/low`), changed nodes outlined |
-| Temporal coupling   | `sequenceDiagram` / `gantt`             | Ordering, locks, race windows, retries, deploy vs migration order; `Note over` and `rect` mark the risky window                                                                     |
-| API endpoints       | HTML table (method, path, change, auth) | New/changed/removed endpoints, request and response shape changes, breaking?                                                                                                        |
+Diagram types and what each shows: [diagram-types.md](diagram-types.md).
 
 Add a one-line **note** under a diagram when a reader needs context (what is dashed, what the
 legend means). Label only what you verified in the code. Never invent a table, endpoint, or call; if a link is

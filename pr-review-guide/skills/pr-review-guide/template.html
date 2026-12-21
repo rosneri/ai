@@ -127,27 +127,27 @@
         color: var(--mute);
         font-size: 13px;
       }
-      section {
+      details.sec {
         margin-top: 28px;
         border-top: 1px solid var(--line);
       }
-      section > summary {
+      details.sec > summary {
         list-style: none;
         cursor: pointer;
         font-size: 19px;
         font-weight: 600;
         padding: 12px 0 8px;
       }
-      section > summary::-webkit-details-marker {
+      details.sec > summary::-webkit-details-marker {
         display: none;
       }
-      section > summary::before {
+      details.sec > summary::before {
         content: "▾";
         display: inline-block;
         width: 1.2em;
         color: var(--mute);
       }
-      section:not([open]) > summary::before {
+      details.sec:not([open]) > summary::before {
         content: "▸";
       }
       h3 {
@@ -413,11 +413,10 @@
           --card: #fff;
           --line: #bbb;
         }
-        section > details,
         details {
           display: block;
         }
-        section {
+        details.sec {
           break-inside: avoid-page;
         }
         .card,
@@ -477,17 +476,17 @@
           File row: <tr><td><a class="file" href="vscode://file/ABS/PATH:1">path</a></td><td>why</td><td>look for</td></tr>
         -->
 
-        <section id="tldr" open>
+        <details class="sec" id="tldr" open>
           <summary>TL;DR</summary>
           <div class="card tldr">{{TLDR}}</div>
-        </section>
+        </details>
 
-        <section id="matters" open>
+        <details class="sec" id="matters" open>
           <summary>What matters</summary>
           {{MATTERS}}
-        </section>
+        </details>
 
-        <section id="files" open>
+        <details class="sec" id="files" open>
           <summary>Where to spend your attention</summary>
           <h3>Read closely</h3>
           <table>
@@ -508,25 +507,25 @@
           </table>
           <h3 class="skip">Safe to skip</h3>
           <p class="skip">{{FILES_SKIP}}</p>
-        </section>
+        </details>
 
-        <section id="journey" open>
+        <details class="sec" id="journey" open>
           <summary>Journey</summary>
           {{DIAGRAM_JOURNEY}}
-        </section>
-        <section id="arch" open>
+        </details>
+        <details class="sec" id="arch" open>
           <summary>Architecture</summary>
           {{DIAGRAM_ARCH}}
-        </section>
-        <section id="data" open>
+        </details>
+        <details class="sec" id="data" open>
           <summary>Data and domain model</summary>
           {{DIAGRAM_DATA}}
-        </section>
-        <section id="modules" open>
+        </details>
+        <details class="sec" id="modules" open>
           <summary>Modules involved</summary>
           {{DIAGRAM_MODULES}}
-        </section>
-        <section id="impact" open>
+        </details>
+        <details class="sec" id="impact" open>
           <summary>Change impact and risk</summary>
           <!-- {{DIAGRAM_IMPACT}}: blast-radius flowchart, then the table below, one row per modified thing -->
           {{DIAGRAM_IMPACT}}
@@ -541,19 +540,19 @@
           </table>
           <h3>Temporal coupling</h3>
           {{DIAGRAM_TEMPORAL}}
-        </section>
-        <section id="api" open>
+        </details>
+        <details class="sec" id="api" open>
           <summary>API endpoints</summary>
           {{API_TABLE}}
-        </section>
-        <section id="risks" open>
+        </details>
+        <details class="sec" id="risks" open>
           <summary>Risks and open questions</summary>
           {{RISKS}}
-        </section>
-        <section id="notread" open>
+        </details>
+        <details class="sec" id="notread" open>
           <summary>Not read</summary>
           <p class="skip">{{NOT_READ}}</p>
-        </section>
+        </details>
       </main>
     </div>
 
@@ -565,7 +564,7 @@
         }
 
         /* Table of contents from sections, with scroll highlighting. */
-        var secs = [].slice.call(document.querySelectorAll("main section[id]")),
+        var secs = [].slice.call(document.querySelectorAll("main details.sec[id]")),
           toc = document.getElementById("toc");
         secs.forEach(function (s) {
           var a = document.createElement("a");
