@@ -242,6 +242,47 @@
         padding: 12px 16px;
         margin: 10px 0;
       }
+      /* Reviewer comments */
+      .rcbar {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 8px;
+        margin: 8px 0 12px;
+      }
+      .rcbar .chip {
+        font-size: 13px;
+        padding: 3px 10px;
+      }
+      .card.rc h4 .who {
+        font-weight: 400;
+        color: var(--mute);
+        font-size: 13px;
+      }
+      .rc .act {
+        display: inline-block;
+        font-weight: 700;
+        padding: 1px 8px;
+        border-radius: 6px;
+        border: 1px solid var(--accent);
+        color: var(--accent);
+      }
+      .rc .act.reject {
+        border-color: #cf222e;
+        color: #ff7b72;
+      }
+      .rc blockquote {
+        margin: 6px 0;
+        padding: 4px 12px;
+        border-left: 3px solid var(--line);
+        color: var(--mute);
+      }
+      .rc blockquote.reply {
+        border-left-color: var(--accent);
+      }
+      .rc .meta {
+        font-size: 12px;
+        color: var(--mute);
+      }
       .card h4 {
         margin: 0 0 6px;
         font-size: 15px;
@@ -1223,6 +1264,23 @@
         <details class="sec" id="risks" open>
           <summary>Risks and open questions</summary>
           {{RISKS}}
+        </details>
+        <!-- REVIEWER_COMMENTS slot: section "Reviewer comments" (reviewer-comments.md). Fill the
+             <details> below. With no comments: keep it, add data-na, write one line in a <p>.
+             Summary bar: <div class="rcbar"><span class="chip info">Do: 3</span> ... </div>
+             Item (a direct child of the section, High first):
+             <div class="card rc" data-action="ask|do-resolve|do-rereview|reject">
+               <h4><span class="chip high">High</span> <span class="who">@name (human|bot) on path:line, open|resolved|outdated</span></h4>
+               <ul class="pts"><li><b>Said:</b> short quote</li><li><b>Meant:</b> ...</li>
+                 <li><b>Relevant:</b> relevant|partly|not relevant|already addressed, because ...</li></ul>
+               <p><span class="act">Action: Do and resolve</span></p>
+               <blockquote class="reply">Suggested reply text (ask or reject only)</blockquote>
+               <a class="file" href="{{EDITOR_BASE}}{{ABS_PATH}}:LINE">path:line</a>
+               <a href="COMMENT_URL">Open comment</a>
+             </div> -->
+        <details class="sec" id="rcomments" open>
+          <summary>Reviewer comments</summary>
+          {{REVIEWER_COMMENTS}}
         </details>
         <!-- EXTRA_SECTIONS slot: optional extra sections when a visual or section makes the PR clearer
              (see extra-sections.md). Empty string when unused. One block per section:
