@@ -6,7 +6,8 @@ Write the "Why it is risky" cell as a short list, in this order:
 1. **Risk:** one sentence (STE, 20 words at most). Say what can fail, for whom, and under which condition.
 2. **Hard to notice or undo:** what hides the failure or blocks a rollback.
    Use blast radius, reversibility, and ordering or timing.
-3. **Snippet:** the 3–12 lines that show the cause, as a diff hunk, with the file link.
+3. **Snippet:** the 3–12 lines that show the cause, as a diff hunk. Put it in the **Go to** cell,
+   under the Open file and Review buttons. It is not part of the "Why it is risky" cell.
 
 If a row has no real risk, write one bullet: `Low risk: <reason>` (for example, "Low risk: optional
 argument, all callers unchanged").
@@ -15,7 +16,7 @@ Example:
 
 - Risk: a retry can charge the user twice when the first call times out after Stripe accepts it.
 - Hard to notice: no error is logged. Undo needs a manual refund.
-- Snippet: the retry loop without an idempotency key.
+- Go to cell: Open file, Review, and the retry loop without an idempotency key.
 
 Temporal-coupling items follow the same rule. State the risky window, who is affected, and how
 to detect or undo the failure. Mark inferred items `inferred`.

@@ -58,8 +58,10 @@
         box-sizing: border-box;
       }
       html {
-        scroll-behavior: smooth;
         scroll-padding-top: 16px;
+      }
+      main > details.sec {
+        scroll-margin-top: 16px;
       }
       body {
         margin: 0;
@@ -79,11 +81,24 @@
         top: 0;
         align-self: start;
         height: 100vh;
-        overflow: auto;
-        padding: 20px 14px;
+        display: flex;
+        flex-direction: column;
+        overflow: hidden;
+        padding: 20px 14px 14px;
         background: var(--side);
         border-right: 1px solid var(--line);
         font-size: 13px;
+      }
+      aside nav {
+        flex: 1 1 auto;
+        min-height: 0;
+        overflow: auto;
+        margin-top: 6px;
+      }
+      aside .tools {
+        flex: none;
+        padding-top: 10px;
+        border-top: 1px solid var(--line);
       }
       aside a {
         display: block;
@@ -722,17 +737,10 @@
         margin-top: 8px;
         flex-wrap: wrap;
       }
-      #askfab {
-        position: fixed;
-        right: 16px;
-        bottom: 16px;
-        z-index: 29;
-        box-shadow: 0 2px 10px rgba(0, 0, 0, 0.4);
-      }
-      #askfab .badge {
+      #askopen .badge {
         display: inline-block;
         min-width: 18px;
-        margin-left: 6px;
+        margin-left: 4px;
         padding: 0 5px;
         border-radius: 9px;
         background: var(--accent);
@@ -742,8 +750,8 @@
       }
       #askpanel {
         position: fixed;
-        right: 16px;
-        bottom: 56px;
+        left: 256px;
+        bottom: 16px;
         width: min(420px, calc(100vw - 24px));
         max-height: 70vh;
         overflow: auto;
@@ -761,9 +769,64 @@
         color: var(--mute);
         font-size: 12px;
       }
+      @media (max-width: 800px) {
+        #askpanel {
+          left: 12px;
+          right: 12px;
+          width: auto;
+        }
+      }
       @media print {
         .ask-ui {
           display: none !important;
+        }
+      }
+      /* Focus mode: one section, one item at a time. */
+      #focusbar {
+        position: fixed;
+        left: 50%;
+        bottom: 16px;
+        transform: translateX(-50%);
+        z-index: 40;
+        display: flex;
+        gap: 8px;
+        align-items: center;
+        background: var(--card);
+        border: 1px solid var(--accent);
+        border-radius: 10px;
+        padding: 6px 10px;
+        box-shadow: 0 4px 18px rgba(0, 0, 0, 0.45);
+        font-size: 13px;
+      }
+      #focusbar .what {
+        max-width: 38ch;
+        overflow: hidden;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+        color: var(--mute);
+      }
+      body.focus main > details.sec:not(.focus-sec) {
+        display: none;
+      }
+      body.focus .focus-sec .fi:not(.focus-cur) {
+        opacity: 0.18;
+      }
+      body.focus .focus-sec .focus-cur {
+        outline: 2px solid var(--accent);
+        outline-offset: 3px;
+      }
+      @media print {
+        #focusbar {
+          display: none !important;
+        }
+        body.focus main > details.sec:not(.focus-sec) {
+          display: block;
+        }
+        body.focus .focus-sec .fi:not(.focus-cur) {
+          opacity: 1;
+        }
+        body.focus .focus-sec .focus-cur {
+          outline: 0;
         }
       }
       .l-add {
@@ -909,6 +972,12 @@
           </button>
           <button id="fold" title="Expand or collapse all sections">Fold all</button>
           <button onclick="print()" title="Print or save as PDF">Print</button>
+          <button id="focusbtn" title="Go through the guide section by section, item by item">
+            Focus mode
+          </button>
+          <button id="askopen" class="ask-ui" title="Your questions about this guide">
+            Questions <span class="badge" id="askbadge">0</span>
+          </button>
         </div>
       </aside>
       <main>
@@ -971,7 +1040,8 @@
           Impact row "Why it is risky" cell (see impact-rows.md), a list in this order:
                    <ul><li><b>Risk:</b> one STE sentence: what fails, for whom, under which condition.</li>
                    <li>Hard to notice or undo: blast radius, reversibility, ordering or timing.</li></ul>
-                   then the snippet that shows the cause. A row with no real risk says "Low risk: reason".
+                   A row with no real risk says "Low risk: reason". The snippet goes in the Go to cell.
+          Impact row "Go to" cell: the snippet that shows the cause (diff hunk) plus the Open file and Review buttons.
           Impact row "What could go wrong" cell (see impact-rows.md): 1-3 <li> scenarios (trigger, failure, visible effect),
                    each ending with how it shows up (error, wrong data, silent) and what to check; inferred ones start with
                    <span class="chip medium">inferred</span>.
@@ -1083,10 +1153,15 @@
         </details>
         <details class="sec" id="impact" open>
           <summary>Change impact and risk</summary>
-          <!-- {{DIAGRAM_IMPACT}}: blast-radius flowchart, then the table below, one row per modified thing -->
+          <!-- DIAGRAM_IMPACT slot: layered dependency graph (layers.md): triggers, affected callers, changed, callees, data.
+               Direct edges solid, indirect dashed, risk colors, NO temporal edges. -->
           {{DIAGRAM_IMPACT}}
-          <!-- {{IMPACT_JUMP}}: one .acts line per graph node, see "Actions" above -->
+          <!-- IMPACT_JUMP slot: one .jump line per graph node, see "Actions" above -->
           {{IMPACT_JUMP}}
+          <h3>Temporal coupling</h3>
+          <!-- DIAGRAM_TEMPORAL slot: timeline (sequenceDiagram: Request A / Request B, race window in a rect) -->
+          {{DIAGRAM_TEMPORAL}} {{TEMPORAL_JUMP}}
+          <h3>Changes and risks</h3>
           <table>
             <tr>
               <th>Changed</th>
@@ -1098,8 +1173,6 @@
             </tr>
             {{IMPACT_ROWS}}
           </table>
-          <h3>Temporal coupling</h3>
-          {{DIAGRAM_TEMPORAL}} {{TEMPORAL_JUMP}}
         </details>
         <details class="sec" id="matters" open>
           <summary>What matters</summary>
@@ -1151,6 +1224,11 @@
           <summary>Risks and open questions</summary>
           {{RISKS}}
         </details>
+        <!-- EXTRA_SECTIONS slot: optional extra sections when a visual or section makes the PR clearer
+             (see extra-sections.md). Empty string when unused. One block per section:
+             <details class="sec" id="extra-1" open><summary>Title</summary>BULLETS and a diagram</details>
+             The sidebar entry is added automatically. -->
+        {{EXTRA_SECTIONS}}
         <details class="sec" id="notread" open>
           <summary>Not read</summary>
           <ul class="pts skip">
@@ -1224,10 +1302,35 @@
           a.href = "#" + s.id;
           a.textContent = s.querySelector("summary").textContent;
           toc.appendChild(a);
-          a.onclick = function () {
-            s.open = true;
+          a.onclick = function (e) {
+            e.preventDefault();
+            scrollToSec(s);
           };
         });
+        /* Jump to the start of a section. Diagrams and diffs render late and change the page height,
+           so check the position again after they settle, unless the reader scrolled meanwhile. */
+        var userScrolled = false;
+        ["wheel", "touchstart", "keydown"].forEach(function (ev) {
+          addEventListener(
+            ev,
+            function () {
+              userScrolled = true;
+            },
+            { passive: true },
+          );
+        });
+        function scrollToSec(sec) {
+          sec.open = true;
+          userScrolled = false;
+          var go = function () {
+            if (!userScrolled) sec.scrollIntoView({ block: "start", behavior: "auto" });
+          };
+          go();
+          [150, 500, 1200, 2500].forEach(function (ms) {
+            setTimeout(go, ms);
+          });
+          history.replaceState(null, "", "#" + sec.id);
+        }
         if ("IntersectionObserver" in window) {
           var io = new IntersectionObserver(
             function (es) {
@@ -1308,7 +1411,6 @@
           function save() {
             localStorage.setItem(KEY, JSON.stringify(qs));
             badge.textContent = qs.length;
-            fab.hidden = !qs.length;
             if (!qs.length) panel.hidden = true;
           }
           function el(tag, cls, text) {
@@ -1320,15 +1422,13 @@
           var tip = el("button", "ask-ui", "Ask more"),
             pop = el("div", "ask-ui"),
             panel = el("div", "ask-ui"),
-            fab = el("button", "ask-ui", "Questions"),
-            badge = el("span", "badge", "0");
+            fab = document.getElementById("askopen"),
+            badge = document.getElementById("askbadge");
           tip.id = "askbtn";
           pop.id = "askpop";
           panel.id = "askpanel";
-          fab.id = "askfab";
-          tip.hidden = pop.hidden = panel.hidden = fab.hidden = true;
-          fab.appendChild(badge);
-          [tip, pop, panel, fab].forEach(function (e) {
+          tip.hidden = pop.hidden = panel.hidden = true;
+          [tip, pop, panel].forEach(function (e) {
             document.body.appendChild(e);
           });
           var cur = null;
@@ -1657,6 +1757,117 @@
           window.__prgAsk = { md: md };
           save();
           renderPanel();
+        })();
+
+        /* Focus mode: go section by section and item by item. Nothing is remembered. */
+        (function () {
+          var btn = document.getElementById("focusbtn"),
+            bar = null,
+            steps = [],
+            at = 0;
+          function build() {
+            steps = [];
+            [].forEach.call(document.querySelectorAll("main > details.sec[id]"), function (sec) {
+              if (sec.hidden || sec.parentNode.id === "notaffected") return;
+              var items = [].slice.call(
+                sec.querySelectorAll(
+                  sec.id === "impact" ? ":scope > table tr:not(:first-child)" : ":scope > .card",
+                ),
+              );
+              if (sec.id === "tldr" || sec.id === "why") items = [];
+              items.forEach(function (i) {
+                i.classList.add("fi");
+              });
+              if (sec.id === "impact" || !items.length) steps.push({ sec: sec, el: null });
+              items.forEach(function (i) {
+                steps.push({ sec: sec, el: i });
+              });
+            });
+          }
+          function show() {
+            var st = steps[at];
+            [].forEach.call(document.querySelectorAll(".focus-sec"), function (e) {
+              e.classList.remove("focus-sec");
+            });
+            [].forEach.call(document.querySelectorAll(".focus-cur"), function (e) {
+              e.classList.remove("focus-cur");
+            });
+            st.sec.classList.add("focus-sec");
+            st.sec.open = true;
+            if (st.el) st.el.classList.add("focus-cur");
+            var t = st.el || st.sec;
+            t.scrollIntoView({ block: st.el ? "center" : "start", behavior: "auto" });
+            [200, 700].forEach(function (ms) {
+              setTimeout(function () {
+                if (document.body.classList.contains("focus") && steps[at] === st)
+                  t.scrollIntoView({ block: st.el ? "center" : "start", behavior: "auto" });
+              }, ms);
+            });
+            var sum = st.sec.querySelector("summary").textContent.trim(),
+              what = st.el
+                ? (
+                    st.el.querySelector("h4") ||
+                    (st.el.cells && st.el.cells[0]) ||
+                    st.el
+                  ).textContent
+                    .replace(/\s+/g, " ")
+                    .trim()
+                    .slice(0, 60)
+                : "whole section";
+            bar.querySelector(".pos").textContent = at + 1 + "/" + steps.length;
+            bar.querySelector(".what").textContent = sum + " · " + what;
+            bar.querySelector(".prev").disabled = at === 0;
+            bar.querySelector(".next").disabled = at === steps.length - 1;
+          }
+          function go(d) {
+            at = Math.max(0, Math.min(steps.length - 1, at + d));
+            show();
+          }
+          function off() {
+            document.body.classList.remove("focus");
+            [].forEach.call(document.querySelectorAll(".focus-sec, .focus-cur"), function (e) {
+              e.classList.remove("focus-sec", "focus-cur");
+            });
+            if (bar) bar.remove();
+            bar = null;
+            btn.textContent = "Focus mode";
+          }
+          function on() {
+            build();
+            if (!steps.length) return;
+            at = 0;
+            document.body.classList.add("focus");
+            bar = document.createElement("div");
+            bar.id = "focusbar";
+            bar.className = "ask-ui";
+            bar.innerHTML =
+              '<button class="prev">← Prev</button><span class="pos"></span><span class="what"></span>' +
+              '<button class="next">Next →</button><button class="exit">Exit (Esc)</button>';
+            document.body.appendChild(bar);
+            bar.querySelector(".prev").onclick = function () {
+              go(-1);
+            };
+            bar.querySelector(".next").onclick = function () {
+              go(1);
+            };
+            bar.querySelector(".exit").onclick = off;
+            btn.textContent = "Exit focus";
+            show();
+          }
+          btn.onclick = function () {
+            if (bar) off();
+            else on();
+          };
+          document.addEventListener("keydown", function (e) {
+            if (!bar || /^(TEXTAREA|INPUT)$/.test((e.target || {}).tagName)) return;
+            if (e.key === "ArrowRight" || e.key === "ArrowDown" || e.key === "j") {
+              e.preventDefault();
+              go(1);
+            } else if (e.key === "ArrowLeft" || e.key === "ArrowUp" || e.key === "k") {
+              e.preventDefault();
+              go(-1);
+            } else if (e.key === "Escape") off();
+          });
         })();
 
         /* Fold all / expand all. */
