@@ -69,9 +69,8 @@
       }
       .layout {
         display: grid;
-        grid-template-columns: 220px minmax(0, 1fr);
-        max-width: 1240px;
-        margin: 0 auto;
+        grid-template-columns: 240px minmax(0, 1fr);
+        margin: 0;
       }
       aside {
         position: sticky;
@@ -116,8 +115,27 @@
         border-color: var(--accent);
       }
       main {
-        padding: 24px 28px 80px;
+        padding: 24px 32px 80px;
         min-width: 0;
+        width: 100%;
+        max-width: 1500px;
+        margin: 0 auto;
+        overflow-wrap: break-word;
+        overflow-x: auto;
+      }
+      th {
+        white-space: nowrap;
+      }
+      td {
+        overflow-wrap: normal;
+      }
+      td:last-child:has(.btn) {
+        white-space: nowrap;
+      }
+      td code,
+      th code {
+        white-space: normal;
+        overflow-wrap: anywhere;
       }
       h1 {
         font-size: 24px;
@@ -199,6 +217,8 @@
       }
       pre.mermaid {
         position: relative;
+        font-family: system-ui, sans-serif;
+        white-space: pre;
       }
       button.nodeact {
         position: absolute;
@@ -541,6 +561,10 @@
         padding: 10px 14px;
       }
       @media (max-width: 800px) {
+        table {
+          display: block;
+          overflow-x: auto;
+        }
         .layout {
           display: block;
         }
@@ -1109,6 +1133,9 @@
             startOnLoad: false,
             theme: isDark() ? "dark" : "default",
             securityLevel: "strict",
+            fontFamily: "system-ui, sans-serif",
+            flowchart: { htmlLabels: true, padding: 14, wrappingWidth: 280, useMaxWidth: true },
+            sequence: { wrap: true, width: 200, actorMargin: 60, useMaxWidth: true },
           });
           [].forEach.call(document.querySelectorAll("pre.mermaid"), function (el, i) {
             el.removeAttribute("data-processed");
@@ -1135,24 +1162,52 @@
               re = new RegExp("flowchart-" + j.dataset.node + "-\\d+$");
             for (var k = 0; k < gs.length; k++) if (re.test(gs[k].id)) return gs[k];
           }
-          var want = (j.dataset.label || j.dataset.node || "").trim(),
+          var squash = function (t) {
+              return t.replace(/\s+/g, "");
+            },
+            want = squash(j.dataset.label || j.dataset.node || ""),
             ts = [].slice.call(svg.querySelectorAll("text, foreignObject, .nodeLabel"));
           var best = null;
           for (var i = 0; i < ts.length; i++)
             if (
               want &&
-              ts[i].textContent.trim() === want &&
+              squash(ts[i].textContent) === want &&
               (!best || ts[i].getBoundingClientRect().top < best.getBoundingClientRect().top)
             )
               best = ts[i];
+          if (best && best.tagName.toLowerCase() === "text") {
+            var c = best.getBoundingClientRect(),
+              cx = c.left + c.width / 2,
+              cy = c.top + c.height / 2,
+              pick = null;
+            [].forEach.call(svg.querySelectorAll("rect"), function (rc) {
+              var q = rc.getBoundingClientRect();
+              if (
+                q.left <= cx &&
+                q.right >= cx &&
+                q.top <= cy &&
+                q.bottom >= cy &&
+                (!pick || q.width * q.height < pick.w * pick.h)
+              )
+                pick = { el: rc, w: q.width, h: q.height };
+            });
+            if (pick) best = pick.el;
+          }
           return best;
         }
         function place() {
           [].forEach.call(document.querySelectorAll("button.nodeact"), function (b) {
             var box = b._host.getBoundingClientRect(),
               r = b._node.getBoundingClientRect();
-            b.style.left = r.right - box.left + b._host.scrollLeft - 10 + "px";
-            b.style.top = r.top - box.top + b._host.scrollTop - 8 + "px";
+            /* Outside the node's top-right corner, never over its label. */
+            var left = r.right - box.left + b._host.scrollLeft + 3,
+              top = r.top - box.top + b._host.scrollTop - 9;
+            if (left + 30 > b._host.clientWidth) {
+              left = b._host.clientWidth - 30; /* no room to the right: sit above the corner */
+              top = r.top - box.top + b._host.scrollTop - 22;
+            }
+            b.style.left = left + "px";
+            b.style.top = Math.max(2, top) + "px";
           });
         }
         function attachNodeActions() {
