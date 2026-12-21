@@ -167,7 +167,8 @@ redesign the page. Write a single self-contained file:
 repo (`~/pr-review-guides/`) unless the current directory is the user's own repo; never write
 generated files into a repo you are only reviewing.
 
-- Keep section order and anchors; replace every `{{PLACEHOLDER}}`.
+- Keep section order and anchors; replace every `{{PLACEHOLDER}}`. A section that is entirely
+  "Not affected by this PR" gets `data-na` on its `<details>` tag: the page moves it to the end.
 - **Links.** Every file mention is an `<a>` that opens in the user's editor: `EDITOR_BASE` + an
   absolute path (starting with `/`) + `:<line>`, one slash after `file`, never two. Editor, path
   lookup, existence check and GitHub fallback: [links.md](links.md).

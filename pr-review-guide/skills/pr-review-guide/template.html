@@ -175,6 +175,13 @@
         gap: 16px;
         align-items: start;
       }
+      #notaffected details.sec {
+        margin-top: 12px;
+      }
+      #notaffected details.sec > summary {
+        font-size: 15px;
+        color: var(--mute);
+      }
       ul.pts {
         margin: 0 0 8px;
         padding-left: 20px;
@@ -474,6 +481,9 @@
         <!--
           CONTENT SLOTS. Fill the {{PLACEHOLDERS}}; do not redesign the page.
           Links:   EDITOR_BASE (e.g. vscode://file, cursor://file) + ABS_PATH starting with "/": exactly one slash after "file". See links.md.
+          Unaffected section: when a whole section is "Not affected by this PR", keep its slot and add the
+                   attribute data-na to its <details class="sec" ...> tag; the page moves it into the
+                   collapsed "Not affected by this PR" group at the end and out of the main contents order.
           Chips:   <span class="chip high|medium|low|info">High</span>   (importance or risk level)
           Matter:  <div class="card"> (add class "process" for Process items)
                      <h4><span class="chip high">High</span> Kind: title</h4>
@@ -576,6 +586,12 @@
           <summary>Not read</summary>
           <p class="skip">{{NOT_READ}}</p>
         </details>
+        <details class="sec" id="notaffected" hidden>
+          <summary>Not affected by this PR</summary>
+          <p class="note">
+            Sections the PR does not touch, kept here so the affected ones come first.
+          </p>
+        </details>
       </main>
     </div>
 
@@ -586,8 +602,15 @@
           return root.dataset.theme !== "light";
         }
 
+        /* Sections marked data-na move to the collapsed group at the bottom. */
+        var naGroup = document.getElementById("notaffected");
+        [].forEach.call(document.querySelectorAll("main > details.sec[data-na]"), function (d) {
+          naGroup.appendChild(d);
+          naGroup.hidden = false;
+        });
+
         /* Table of contents from sections, with scroll highlighting. */
-        var secs = [].slice.call(document.querySelectorAll("main details.sec[id]")),
+        var secs = [].slice.call(document.querySelectorAll("main > details.sec[id]")),
           toc = document.getElementById("toc");
         secs.forEach(function (s) {
           var a = document.createElement("a");
