@@ -27,7 +27,7 @@
     {
       "name": "evolve",
       "source": "./evolve",
-      "description": "Self-evolving skills. Injects a per-skill instructions file (~/.evolutions/<skill>.md, or a folder in your Obsidian vault) on top of every skill invocation and tells Claude to append durable lessons there. You and Claude both edit the file, so skills keep improving without touching plugin source."
+      "description": "Self-evolving, adaptable skills. Injects layered per-skill instructions files (EVOLVE_DIR, default ~/.evolutions/<skill>.md, or folders in your Obsidian vault or team repo) on top of every skill invocation and tells Claude to append durable lessons there. You and Claude both edit the file, so skills keep improving without touching plugin source."
     },
     {
       "name": "feature-planner",
