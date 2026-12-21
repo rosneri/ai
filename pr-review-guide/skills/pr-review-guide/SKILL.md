@@ -168,15 +168,9 @@ repo (`~/pr-review-guides/`) unless the current directory is the user's own repo
 generated files into a repo you are only reviewing.
 
 - Keep section order and anchors; replace every `{{PLACEHOLDER}}`.
-- **Links.** Every file mention is an `<a>` that opens the file in VS Code:
-  `vscode://file/<absolute-path>:<line>` (line optional, add `:1` for whole files). Get the
-  absolute path from the local checkout root: `git rev-parse --show-toplevel` in the current
-  directory if it is that repo, otherwise ask the user for the path or check common locations
-  (`~/Developer`, `~/code`) for a clone whose `origin` matches. If the checked-out branch is not
-  the PR head, say so (line numbers refer to the head SHA; never `gh pr checkout` over the user's
-  tree). With no local clone, link to GitHub instead:
-  `https://github.com/<owner>/<repo>/blob/<head-sha>/<path>#L<line>`, and note that in the page
-  header. URL-encode spaces in paths.
+- **Links.** Every file mention is an `<a>` that opens in the user's editor: `EDITOR_BASE` + an
+  absolute path (starting with `/`) + `:<line>`, one slash after `file`, never two. Editor, path
+  lookup, existence check and GitHub fallback: [links.md](links.md).
 - **Render check.** Mermaid syntax errors break a diagram silently. If a headless browser or
   `mmdc` is available, render the page and fix any diagram that errors. If not, say "diagrams not
   render-checked". The template always keeps each diagram's source in a collapsed `<details>` as

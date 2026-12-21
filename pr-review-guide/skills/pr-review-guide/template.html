@@ -473,6 +473,7 @@
 
         <!--
           CONTENT SLOTS. Fill the {{PLACEHOLDERS}}; do not redesign the page.
+          Links:   EDITOR_BASE (e.g. vscode://file, cursor://file) + ABS_PATH starting with "/": exactly one slash after "file". See links.md.
           Chips:   <span class="chip high|medium|low|info">High</span>   (importance or risk level)
           Matter:  <div class="card"> (add class "process" for Process items)
                      <h4><span class="chip high">High</span> Kind: title</h4>
@@ -480,7 +481,7 @@
                        <div><ul class="pts"><li>what changed</li><li>why it matters</li><li>what to check</li></ul>
                          <details class="more"><summary>Details</summary><p>the full explanation</p></details>
                          <div class="snipwrap"><pre class="snip"><code data-lang="ts">snippet</code></pre></div>
-                         <a class="file" href="vscode://file/ABS/PATH:LINE">path:line</a></div>
+                         <a class="file" href="{{EDITOR_BASE}}{{ABS_PATH}}:LINE">path:line</a></div>
                        <figure class="viz"> VISUAL <figcaption>visual type: what it shows</figcaption></figure>
                      </div></div>
                    Bullets: 2-4 short lines (under ~15 words each) that carry the message at a glance:
@@ -495,7 +496,7 @@
                    Copy buttons and syntax colors are added automatically.
           Diagram: <pre class="mermaid">SRC</pre><details class="src"><summary>Diagram source</summary><pre>SRC</pre></details><p class="note">note</p>
                    Unaffected: <p class="na">Not affected by this PR.</p>
-          File row: <tr><td><a class="file" href="vscode://file/ABS/PATH:1">path</a></td><td>why</td><td>look for</td></tr>
+          File row: <tr><td><a class="file" href="{{EDITOR_BASE}}{{ABS_PATH}}:1">path</a></td><td>why</td><td>look for</td></tr>
         -->
 
         <details class="sec" id="tldr" open>
