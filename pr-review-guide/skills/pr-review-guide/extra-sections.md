@@ -1,6 +1,6 @@
 # Extra sections
 
-After "Risks and open questions", the template has an `{{EXTRA_SECTIONS}}` slot. Use it only when a
+After "Suggestions", the template has an `{{EXTRA_SECTIONS}}` slot. Use it only when a
 visual or section makes this PR clearer. Use an empty string when nothing fits.
 
 Good candidates:
