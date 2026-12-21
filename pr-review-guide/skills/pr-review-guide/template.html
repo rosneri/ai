@@ -29,6 +29,7 @@
         --tk-num: #79c0ff;
         --tk-com: #8b949e;
         --tk-fn: #d2a8ff;
+        --on-seg: #0d1117;
         --add: #12261e;
         --del: #2d1517;
       }
@@ -49,6 +50,7 @@
         --tk-num: #0550ae;
         --tk-com: #6e7781;
         --tk-fn: #8250df;
+        --on-seg: #fff;
         --add: #dafbe1;
         --del: #ffebe9;
       }
@@ -128,6 +130,9 @@
       }
       td {
         overflow-wrap: normal;
+      }
+      #impact th:nth-child(2) {
+        min-width: 24ch;
       }
       td:last-child:has(.btn) {
         white-space: nowrap;
@@ -350,15 +355,68 @@
       }
       .size .bar {
         display: flex;
-        height: 14px;
-        border-radius: 7px;
-        overflow: hidden;
+        height: 30px;
+        margin: 10px 0 8px;
+        border-radius: 8px;
         background: var(--line);
-        margin: 8px 0;
+        position: relative;
       }
-      .size .bar span {
-        display: block;
+      .size .bar > span {
+        position: relative;
+        display: flex;
+        align-items: center;
+        justify-content: center;
         min-width: 2px;
+        color: var(--on-seg);
+        font-size: 12px;
+        font-weight: 600;
+        white-space: nowrap;
+      }
+      .size .bar > span:first-child {
+        border-radius: 8px 0 0 8px;
+      }
+      .size .bar > span:last-child {
+        border-radius: 0 8px 8px 0;
+      }
+      .size .bar .lbl {
+        padding: 0 8px;
+      }
+      .size .bar .lbl.out {
+        position: absolute;
+        top: 100%;
+        left: 50%;
+        transform: translateX(-50%);
+        padding: 0 6px;
+        color: var(--fg);
+        font-weight: 500;
+      }
+      .size .bar .lbl.out::before {
+        content: "";
+        position: absolute;
+        left: var(--lx, 50%);
+        bottom: 100%;
+        height: var(--lead, 6px);
+        border-left: 1px solid var(--mute);
+      }
+      .add {
+        color: var(--lo);
+      }
+      .del {
+        color: var(--hi);
+      }
+      .size .pill {
+        color: #c9d1d9;
+        font-style: normal;
+        background: #0d1117;
+        border-radius: 8px;
+        padding: 0 6px;
+        margin-left: 2px;
+      }
+      .size .pill .add {
+        color: #56d364;
+      }
+      .size .pill .del {
+        color: #ff7b72;
       }
       .size .s-src {
         background: var(--accent);
@@ -748,13 +806,37 @@
           <div class="card tldr">{{TLDR}}</div>
           <div class="card size">
             <div>
-              <b>Size:</b> {{SIZE_FILES}} files, <span class="lo">+{{SIZE_ADD}}</span> /
-              <span class="hi">-{{SIZE_DEL}}</span> lines
+              <b>Size:</b> {{SIZE_FILES}} files, <span class="add">+{{SIZE_ADD}}</span> /
+              <span class="del">-{{SIZE_DEL}}</span> lines
             </div>
             <div class="bar" title="Share of added + removed lines">
-              <span class="s-src" style="width: {{PCT_SRC}}%"></span
-              ><span class="s-test" style="width: {{PCT_TEST}}%"></span
-              ><span class="s-other" style="width: {{PCT_OTHER}}%"></span>
+              <span class="s-src" style="width: {{PCT_SRC}}%"
+                ><span class="lbl"
+                  >Source: {{SRC_FILES}} files,
+                  <i class="pill"
+                    ><span class="add">+{{SRC_ADD}}</span> /
+                    <span class="del">-{{SRC_DEL}}</span></i
+                  ></span
+                ></span
+              >
+              <span class="s-test" style="width: {{PCT_TEST}}%"
+                ><span class="lbl"
+                  >Tests: {{TEST_FILES}} files,
+                  <i class="pill"
+                    ><span class="add">+{{TEST_ADD}}</span> /
+                    <span class="del">-{{TEST_DEL}}</span></i
+                  ></span
+                ></span
+              >
+              <span class="s-other" style="width: {{PCT_OTHER}}%"
+                ><span class="lbl"
+                  >Config, docs, generated: {{OTHER_FILES}} files,
+                  <i class="pill"
+                    ><span class="add">+{{OTHER_ADD}}</span> /
+                    <span class="del">-{{OTHER_DEL}}</span></i
+                  ></span
+                ></span
+              >
             </div>
             <table>
               <tr>
@@ -767,27 +849,28 @@
               <tr>
                 <td><span class="dot s-src"></span>Source</td>
                 <td class="num">{{SRC_FILES}}</td>
-                <td class="num">+{{SRC_ADD}}</td>
-                <td class="num">-{{SRC_DEL}}</td>
+                <td class="num add">+{{SRC_ADD}}</td>
+                <td class="num del">-{{SRC_DEL}}</td>
                 <td class="num">{{PCT_SRC}}%</td>
               </tr>
               <tr>
                 <td><span class="dot s-test"></span>Tests</td>
                 <td class="num">{{TEST_FILES}}</td>
-                <td class="num">+{{TEST_ADD}}</td>
-                <td class="num">-{{TEST_DEL}}</td>
+                <td class="num add">+{{TEST_ADD}}</td>
+                <td class="num del">-{{TEST_DEL}}</td>
                 <td class="num">{{PCT_TEST}}%</td>
               </tr>
               <tr>
                 <td><span class="dot s-other"></span>Config, docs, generated</td>
                 <td class="num">{{OTHER_FILES}}</td>
-                <td class="num">+{{OTHER_ADD}}</td>
-                <td class="num">-{{OTHER_DEL}}</td>
+                <td class="num add">+{{OTHER_ADD}}</td>
+                <td class="num del">-{{OTHER_DEL}}</td>
                 <td class="num">{{PCT_OTHER}}%</td>
               </tr>
             </table>
             <p class="without">
-              <b>Without tests:</b> {{NT_FILES}} files, +{{NT_ADD}} / -{{NT_DEL}}
+              <b>Without tests:</b> {{NT_FILES}} files, <span class="add">+{{NT_ADD}}</span> /
+              <span class="del">-{{NT_DEL}}</span>
             </p>
             <details class="src">
               <summary>How files were classified as tests</summary>
@@ -984,6 +1067,41 @@
         window.addEventListener("hashchange", goHash);
         goHash();
 
+        /* Size bar: a label that does not fit its segment moves below the bar with a leader line. */
+        function fitSize() {
+          var bar = document.querySelector(".size .bar");
+          if (!bar) return;
+          var n = 0;
+          [].forEach.call(bar.querySelectorAll(".lbl"), function (l) {
+            l.classList.remove("out");
+            l.style.removeProperty("--lead");
+            l.style.marginTop = "";
+            l.style.transform = "";
+          });
+          [].forEach.call(bar.children, function (seg) {
+            var l = seg.querySelector(".lbl");
+            if (!seg.offsetWidth || parseFloat(seg.style.width) === 0) {
+              seg.style.display = "none";
+              return;
+            }
+            if (l.offsetWidth > seg.clientWidth) {
+              l.classList.add("out");
+              l.style.marginTop = 6 + n * 22 + "px";
+              l.style.setProperty("--lead", 6 + n * 22 + "px");
+              var r = l.getBoundingClientRect(),
+                br = bar.getBoundingClientRect(),
+                shift = Math.max(0, br.left - r.left) - Math.max(0, r.right - br.right);
+              l.style.transform = "translateX(calc(-50% + " + shift + "px))";
+              l.style.setProperty("--lx", "calc(50% - " + shift + "px)");
+              n++;
+            }
+          });
+          bar.style.marginBottom = n ? 14 + n * 22 + "px" : "";
+        }
+        fitSize();
+        window.addEventListener("resize", fitSize);
+        if (document.fonts && document.fonts.ready) document.fonts.ready.then(fitSize);
+
         /* Fold all / expand all. */
         document.getElementById("fold").onclick = function () {
           var anyOpen = secs.some(function (s) {
@@ -1106,6 +1224,24 @@
         /* Inline code gets the built-in highlighter too. */
         [].forEach.call(document.querySelectorAll("code"), function (c) {
           if (!c.closest("pre") && !c.closest(".dview")) c.innerHTML = hl(c.textContent);
+        });
+
+        /* Identifiers break at camelCase, underscore and dot boundaries first (<wbr>). */
+        [].forEach.call(document.querySelectorAll("td code, th code"), function (c) {
+          var w = document.createTreeWalker(c, NodeFilter.SHOW_TEXT),
+            nodes = [],
+            n;
+          while ((n = w.nextNode())) nodes.push(n);
+          nodes.forEach(function (t) {
+            var parts = t.nodeValue.split(/(?<=[a-z0-9])(?=[A-Z])|(?<=[_.\/:])/);
+            if (parts.length < 2) return;
+            var f = document.createDocumentFragment();
+            parts.forEach(function (p, i) {
+              if (i) f.appendChild(document.createElement("wbr"));
+              f.appendChild(document.createTextNode(p));
+            });
+            t.parentNode.replaceChild(f, t);
+          });
         });
 
         /* Real highlight.js (CDN) for non-diff snippets; the tiny built-in highlighter is the fallback. */

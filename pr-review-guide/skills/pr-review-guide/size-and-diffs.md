@@ -12,3 +12,7 @@
 Set `data-file="<path>"` on every diff `<code>`: its extension picks the highlighting language
 (diff2html with highlight.js; token colors follow the page theme). Non-diff snippets use
 `data-lang="ts|py|sql|json|..."`.
+
+The size bar writes `Source: N files, +A / -D` (and Tests, Config) on its segments; a label that does
+not fit moves below the bar with a leader. Wherever the guide shows line counts, wrap them as
+`<span class="add">+A</span> / <span class="del">-D</span>` (green and red).
