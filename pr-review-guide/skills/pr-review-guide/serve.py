@@ -914,7 +914,7 @@ def rewrite_html_guide_links(body: str, source: Path) -> str:
 
 def html_to_markdown(source: str, guide: Path | None = None, base: str = "") -> str:
     parser = GuideToMarkdown(guide, base)
-    parser.feed(source)
+    parser.feed(source.replace(WORKSPACE_FIRST_NOTE, ""))
     parser.close()
     return parser.markdown()
 
