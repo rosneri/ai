@@ -38,6 +38,10 @@ The page has copy buttons for two prompts. The user replaces `WHAT` before pasti
   a review is added or changed.
 - Stops after 30 minutes. `--minutes` overrides that.
 - Serves only localhost.
+- A click on an editor link opens the file in its ticket workspace window. The workspace is the
+  nearest parent folder that holds `<folder>/<folder>.code-workspace`. The server runs the CLI of
+  the app that owns the link scheme, so the reader does not need `cursor` or `code` on `PATH`.
+  Without a workspace or a CLI, the browser follows the link as before.
 
 Run it in the background. Reply with the printed URL.
 Stop it earlier only if the user asks.

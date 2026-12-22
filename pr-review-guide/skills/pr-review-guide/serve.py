@@ -18,8 +18,10 @@ import hashlib
 import html
 import json
 import os
+import plistlib
 import queue
 import re
+import shutil
 import signal
 import subprocess
 import sys
@@ -31,6 +33,7 @@ from html.parser import HTMLParser
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from urllib.parse import parse_qs, unquote, urlparse
+from xml.parsers.expat import ExpatError
 
 DEFAULT_PORT = 8765
 STATE_PATH = Path("/tmp/prg-serve.json")
@@ -359,6 +362,93 @@ INDEX_HTML = """<!doctype html>
 
 HOME_LINK = """<a data-prg-home href="/" style="position:fixed;top:12px;right:12px;z-index:50;font:13px/1 system-ui,sans-serif;padding:7px 10px;border:1px solid var(--line,#30363d);border-radius:8px;background:var(--card,#161b22);color:var(--fg,#e6edf3);text-decoration:none">All reviews</a>
 """
+
+
+EDITOR_LINK_RE = re.compile(
+    r"^(cursor|vscode|vscode-insiders|windsurf)://file(/.+?)(?::(\d+))?(?::(\d+))?$"
+)
+OPEN_PATH = "/__prg_open"
+OPEN_HEADER = "X-PRG-Open"
+WORKSPACE_FIRST_NOTE = (
+    '<span class="note">Open the workspace first, then file links open inside it.</span>'
+)
+
+
+def workspace_for(path: Path) -> Path | None:
+    """The nearest folder above the file that holds <folder>/<folder>.code-workspace."""
+    for folder in path.parents:
+        candidate = folder / f"{folder.name}.code-workspace"
+        if candidate.is_file():
+            return candidate
+    return None
+
+
+def editor_cli(scheme: str) -> str | None:
+    """The CLI of the app that owns the URL scheme. The app name can differ from the scheme."""
+    for apps in (Path("/Applications"), Path.home() / "Applications"):
+        for app in sorted(apps.glob("*.app")):
+            try:
+                with (app / "Contents" / "Info.plist").open("rb") as f:
+                    info = plistlib.load(f)
+            except (OSError, ValueError, ExpatError):
+                continue
+            schemes = [
+                name
+                for entry in info.get("CFBundleURLTypes", [])
+                for name in entry.get("CFBundleURLSchemes", [])
+            ]
+            if scheme not in schemes:
+                continue
+            names = {"vscode": "code", "vscode-insiders": "code-insiders"}
+            cli = app / "Contents" / "Resources" / "app" / "bin" / names.get(scheme, scheme)
+            if cli.is_file():
+                return str(cli)
+    return shutil.which({"vscode": "code", "vscode-insiders": "code-insiders"}.get(scheme, scheme))
+
+
+def open_in_workspace(link: str) -> bool:
+    """Open an editor link in the window of its workspace. False: the browser follows the link."""
+    match = EDITOR_LINK_RE.match(link)
+    if not match:
+        return False
+    scheme, raw, line, column = match.groups()
+    path = Path(unquote(raw))
+    if not path.is_file():
+        return False
+    workspace = path if path.suffix == ".code-workspace" else workspace_for(path)
+    cli = editor_cli(scheme) if workspace else None
+    if cli is None:
+        return False
+    command = [cli, str(workspace)]
+    if path != workspace:
+        command += ["--goto", ":".join(filter(None, (str(path), line, column)))]
+    try:
+        return subprocess.run(command, capture_output=True, timeout=30).returncode == 0
+    except (OSError, subprocess.TimeoutExpired):
+        return False
+
+
+OPEN_SCRIPT = """<script data-prg-open>
+(function () {
+  document.addEventListener("click", function (ev) {
+    var a = ev.target.closest && ev.target.closest("a");
+    if (!a || ev.button !== 0 || ev.metaKey || ev.ctrlKey || ev.shiftKey || ev.altKey) return;
+    var href = a.getAttribute("href") || a.getAttribute("xlink:href") || "";
+    if (!/^(cursor|vscode|vscode-insiders|windsurf):\\/\\/file\\//.test(href)) return;
+    ev.preventDefault();
+    fetch("__OPEN_PATH__", {
+      method: "POST",
+      headers: { "__OPEN_HEADER__": "1" },
+      body: href
+    }).then(function (res) {
+      if (!res.ok) location.href = href;
+    }, function () {
+      location.href = href;
+    });
+  }, true);
+})();
+</script>
+""".replace("__OPEN_PATH__", OPEN_PATH).replace("__OPEN_HEADER__", OPEN_HEADER)
 
 
 def plain(fragment: str) -> str:
@@ -1035,6 +1125,28 @@ class GuideHandler(BaseHTTPRequestHandler):
             return
         sys.stderr.write("%s - %s\n" % (self.address_string(), msg))
 
+    def do_POST(self) -> None:
+        # The custom header forces a preflight, so another site cannot send this request.
+        # The Host check stops DNS rebinding.
+        port = self.server.server_address[1]
+        if (
+            urlparse(self.path).path != OPEN_PATH
+            or not self.headers.get(OPEN_HEADER)
+            or self.headers.get("Host") not in (f"127.0.0.1:{port}", f"localhost:{port}")
+        ):
+            self.send_error(403, "Forbidden")
+            return
+        try:
+            length = min(int(self.headers.get("Content-Length") or 0), 4096)
+            link = self.rfile.read(length).decode("utf-8")
+        except (ValueError, UnicodeDecodeError):
+            link = ""
+        if open_in_workspace(link):
+            self.send_response(204)
+            self.end_headers()
+            return
+        self.send_error(404, "No workspace for this link")
+
     def do_GET(self) -> None:
         parsed = urlparse(self.path)
         path = unquote(parsed.path)
@@ -1097,6 +1209,7 @@ class GuideHandler(BaseHTTPRequestHandler):
             self.send_error(404, "Guide not found")
             return
         body = rewrite_html_guide_links(target.read_text(encoding="utf-8"), target)
+        body = body.replace(WORKSPACE_FIRST_NOTE, "")
         snippet = (
             HOME_LINK
             + "<script data-prg-reload>\n"
@@ -1110,6 +1223,7 @@ class GuideHandler(BaseHTTPRequestHandler):
             + "  };\n"
             + "})();\n"
             + "</script>\n"
+            + OPEN_SCRIPT
         )
         if "data-prg-reload" not in body:
             if "</body>" in body:
