@@ -56,7 +56,7 @@ example `/Users/me/Developer/tickets/DEV-1-slug/DEV-1-slug.code-workspace`). It 
 - Check that the workspace includes `plan`, `reviews` and the repo worktrees. Say so in the header
   if a folder is missing.
 - Fill `{{WORKSPACE_LINK}}` with `<a class="btn" href="EDITOR_BASE + WORKSPACE_FILE">Open ticket workspace</a>`
-  and the note "Open the workspace first, then file links open inside it".
 - Use the chosen `EDITOR_BASE`, for example `cursor://file`. One slash after `file`.
-- File links keep the form `EDITOR_BASE + ABS_PATH + :LINE`. When the workspace window is open,
-  they reuse that window.
+- File links keep the form `EDITOR_BASE + ABS_PATH + :LINE`. In a guide served by
+  [serve.py](serve.py), a click opens the workspace window, or reuses it, and then opens the file.
+  The reader does not open the workspace first.
