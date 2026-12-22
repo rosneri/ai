@@ -17,5 +17,5 @@ Built into the template, client-side only, nothing for the agent to fill in.
 - Each question stores where it was asked: section, item title, an anchor id, the excerpt.
 - Inside a diff or snippet it also stores the file path, line numbers and the editor link.
 - The panel shows the reference, a "Go to" button (scrolls, selects the text, flashes it) and an editor link.
-- "Copy questions" writes the reference, the page link and the editor link for every question that is not copied yet. A question's own Copy button writes the same markdown for that question alone.
+- "Copy questions" writes the reference, the page link (the markdown view, `?format=md`, when a server serves the guide) and the editor link for every question that is not copied yet. A question's own Copy button writes the same markdown for that question alone.
 - Card anchors are `item-N` ids set by the page, so give every diff `<code>` a `data-file`.

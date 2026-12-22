@@ -1993,7 +1993,10 @@
           }
           function pageLink(x) {
             var a = x.ref && x.ref.anchor;
-            return location.href.split("#")[0] + (a ? "#" + a : "");
+            var url = location.href.split("#")[0].split("?")[0];
+            /* the preview server has a markdown view of each guide; a file:// page has none */
+            if (/^https?:$/.test(location.protocol)) url += "?format=md";
+            return url + (a ? "#" + a : "");
           }
           function showTip() {
             if (!pop.hidden) return;
