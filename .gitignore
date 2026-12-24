@@ -3,3 +3,5 @@ node_modules/
 .claude/worktrees/
 .serena/
 package-lock.json
+__pycache__/
+!pr-review-guide/tests/browser/package-lock.json

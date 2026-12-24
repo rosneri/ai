@@ -1,0 +1,454 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Review guides</title>
+    <script>
+      (function () {
+        var t = localStorage.getItem("prg-theme");
+        if (t) document.documentElement.dataset.theme = t;
+      })();
+    </script>
+    <style>
+      :root {
+        --bg: #0d1117;
+        --fg: #e6edf3;
+        --mute: #8b949e;
+        --line: #30363d;
+        --card: #161b22;
+        --accent: #58a6ff;
+        --lo: #56d364;
+      }
+      :root[data-theme="light"] {
+        --bg: #fff;
+        --fg: #1f2328;
+        --mute: #656d76;
+        --line: #d0d7de;
+        --card: #f6f8fa;
+        --accent: #0969da;
+        --lo: #1a7f37;
+      }
+      * {
+        box-sizing: border-box;
+      }
+      body {
+        margin: 0;
+        background: var(--bg);
+        color: var(--fg);
+        font:
+          15px/1.5 system-ui,
+          sans-serif;
+      }
+      main {
+        max-width: 920px;
+        margin: 0 auto;
+        padding: 28px 20px 64px;
+      }
+      h1 {
+        font-size: 28px;
+        margin: 0 0 6px;
+      }
+      .lead {
+        color: var(--mute);
+        margin: 0 0 22px;
+      }
+      .prompt,
+      .row {
+        background: var(--card);
+        border: 1px solid var(--line);
+        border-radius: 10px;
+      }
+      .prompt {
+        padding: 14px 16px;
+        margin-bottom: 18px;
+      }
+      .prompt h2 {
+        font-size: 15px;
+        margin: 0 0 6px;
+      }
+      .prompt p {
+        color: var(--mute);
+        margin: 0 0 10px;
+      }
+      pre {
+        margin: 0 0 10px;
+        white-space: pre-wrap;
+        font:
+          13px/1.45 ui-monospace,
+          SFMono-Regular,
+          Menlo,
+          monospace;
+      }
+      button,
+      .open {
+        font: inherit;
+        color: var(--fg);
+        background: transparent;
+        border: 1px solid var(--line);
+        border-radius: 8px;
+        padding: 6px 10px;
+        cursor: pointer;
+        text-decoration: none;
+      }
+      button:hover,
+      .open:hover {
+        border-color: var(--accent);
+      }
+      button.copied {
+        color: var(--lo);
+        border-color: var(--lo);
+      }
+      .bar {
+        display: flex;
+        gap: 10px;
+        align-items: center;
+        margin-bottom: 12px;
+      }
+      #q {
+        flex: 1;
+        font: inherit;
+        color: var(--fg);
+        background: var(--card);
+        border: 1px solid var(--line);
+        border-radius: 8px;
+        padding: 8px 10px;
+      }
+      #count {
+        color: var(--mute);
+        white-space: nowrap;
+      }
+      #list {
+        display: grid;
+        gap: 8px;
+      }
+      .row {
+        padding: 12px 14px;
+        display: grid;
+        gap: 4px;
+      }
+      .row a.title {
+        color: var(--fg);
+        font-weight: 650;
+        text-decoration: none;
+      }
+      .row a.title:hover {
+        color: var(--accent);
+      }
+      .row.group > .title {
+        font-size: 22px;
+        font-weight: 700;
+        line-height: 1.25;
+      }
+      .row.group .revisions {
+        margin: 10px 0 2px 18px;
+        padding-left: 16px;
+        border-left: 2px solid var(--line);
+      }
+      .meta,
+      .empty {
+        color: var(--mute);
+        font-size: 13px;
+      }
+      .actions {
+        display: flex;
+        gap: 8px;
+        margin-top: 8px;
+      }
+      .empty {
+        padding: 18px 2px;
+      }
+      .revisions {
+        margin-top: 8px;
+        display: grid;
+        gap: 8px;
+      }
+      .revhead {
+        color: var(--mute);
+        font-size: 12px;
+        font-weight: 650;
+        letter-spacing: 0.02em;
+      }
+      .rev {
+        border-top: 1px solid var(--line);
+        padding-top: 8px;
+        display: grid;
+        gap: 4px;
+      }
+      .rev a.title {
+        font-weight: 600;
+      }
+      .older {
+        margin: 8px 0 4px 36px;
+      }
+      .older > summary {
+        color: var(--mute);
+        font-size: 12px;
+        font-weight: 650;
+        letter-spacing: 0.02em;
+        cursor: pointer;
+      }
+      .older .rev {
+        margin-left: 8px;
+      }
+    </style>
+  </head>
+  <body>
+    <main>
+      <h1>Review guides</h1>
+      <p class="lead">
+        Newest first. Each ticket is one item. Older copies of the same review sit under that
+        review. Search by title, ticket, repo, or file name.
+      </p>
+      <p><button type="button" id="copynew">Copy new review prompt</button></p>
+      <div class="bar">
+        <input id="q" type="search" placeholder="Search reviews" autocomplete="off" />
+        <span id="count"></span>
+      </div>
+      <div id="list"></div>
+    </main>
+    <script>
+      var reviews = [];
+      var q = document.getElementById("q");
+      var list = document.getElementById("list");
+      var count = document.getElementById("count");
+
+      function ago(ms) {
+        var s = Math.max(0, (Date.now() - ms) / 1000);
+        if (s < 45) return "just now";
+        if (s < 3600) return Math.round(s / 60) + " min ago";
+        if (s < 86400) return Math.round(s / 3600) + " h ago";
+        if (s < 86400 * 14) return Math.round(s / 86400) + " d ago";
+        return new Date(ms).toLocaleString();
+      }
+
+      function rereview(item) {
+        return (
+          "Re-review this existing review guide. Keep the current guide and cover only what is new, unless I ask to redo it from scratch.\n\n" +
+          "Guide: " +
+          item.path +
+          "\n" +
+          "Title: " +
+          item.title +
+          "\n\n" +
+          "What I want reviewed:\n\n" +
+          "WHAT"
+        );
+      }
+
+      function copyText(text, button) {
+        function done() {
+          button.textContent = "Copied";
+          button.classList.add("copied");
+        }
+        if (navigator.clipboard && navigator.clipboard.writeText) {
+          navigator.clipboard.writeText(text).then(done);
+          return;
+        }
+        var area = document.createElement("textarea");
+        area.value = text;
+        document.body.appendChild(area);
+        area.select();
+        document.execCommand("copy");
+        area.remove();
+        done();
+      }
+
+      function matches(item, needle) {
+        if (!needle) return true;
+        return item.search.indexOf(needle) !== -1;
+      }
+
+      function groupsOf(rows) {
+        var groups = [];
+        var index = {};
+        rows.forEach(function (item) {
+          var key = item.ticket || item.id;
+          if (!index[key]) {
+            index[key] = { key: key, ticket: item.ticket, reviews: [] };
+            groups.push(index[key]);
+          }
+          index[key].reviews.push(item);
+        });
+        return groups;
+      }
+
+      function itemTitle(group) {
+        var overview = group.reviews.find(function (item) {
+          return item.file === "guide.html";
+        });
+        if (overview) return overview.title;
+        return group.ticket || group.reviews[0].title;
+      }
+
+      function reviewRow(item, revision) {
+        return (
+          '<div class="' +
+          (revision ? "rev" : "") +
+          '">' +
+          '<a class="title" href="' +
+          item.url +
+          '">' +
+          escapeHtml(item.title) +
+          "</a>" +
+          '<div class="meta">' +
+          escapeHtml(item.where) +
+          " · " +
+          escapeHtml(item.file) +
+          " · " +
+          ago(item.mtime) +
+          "</div>" +
+          '<div class="actions">' +
+          '<a class="open" href="' +
+          item.url +
+          '">Open</a>' +
+          '<button type="button" data-copy="' +
+          item.id +
+          '">Copy re-review prompt</button>' +
+          "</div>" +
+          "</div>"
+        );
+      }
+
+      function reviewGroups(rows) {
+        var groups = [];
+        var index = {};
+        rows.forEach(function (item) {
+          var key = item.review || item.id;
+          if (!index[key]) {
+            index[key] = [];
+            groups.push(index[key]);
+          }
+          index[key].push(item);
+        });
+        return groups;
+      }
+
+      function reviewBlock(files, needle, ticketHit) {
+        var current = files[0];
+        var older = files.slice(1);
+        if (needle && !ticketHit) {
+          var currentHit = matches(current, needle);
+          older = older.filter(function (item) {
+            return matches(item, needle);
+          });
+          if (!currentHit && !older.length) return "";
+        }
+        var html = reviewRow(current, true);
+        if (older.length) {
+          var open = needle && !ticketHit && !matches(current, needle) ? " open" : "";
+          html +=
+            '<details class="older"' +
+            open +
+            ">" +
+            "<summary>Revisions (" +
+            older.length +
+            ")</summary>" +
+            older
+              .map(function (item) {
+                return reviewRow(item, true);
+              })
+              .join("") +
+            "</details>";
+        }
+        return html;
+      }
+
+      function render() {
+        var needle = q.value.trim().toLowerCase();
+        var all = groupsOf(reviews);
+        var shown = [];
+        all.forEach(function (group) {
+          var ticketHit = needle && (group.ticket || "").toLowerCase().indexOf(needle) !== -1;
+          var matched = group.reviews.filter(function (item) {
+            return ticketHit || matches(item, needle);
+          });
+          if (!matched.length) return;
+          shown.push({ group: group, matched: matched });
+        });
+        count.textContent = shown.length + " of " + all.length;
+        if (!reviews.length) {
+          list.innerHTML = '<p class="empty">No review guides yet.</p>';
+          return;
+        }
+        if (!shown.length) {
+          list.innerHTML = '<p class="empty">No reviews match that search.</p>';
+          return;
+        }
+        list.innerHTML = shown
+          .map(function (entry) {
+            var group = entry.group;
+            var bundles = reviewGroups(group.reviews);
+            if (group.reviews.length === 1) {
+              return '<article class="row">' + reviewRow(group.reviews[0], false) + "</article>";
+            }
+            var blocks = bundles
+              .map(function (files) {
+                return reviewBlock(
+                  files,
+                  needle,
+                  !needle || (group.ticket || "").toLowerCase().indexOf(needle) !== -1,
+                );
+              })
+              .filter(Boolean);
+            var newest = group.reviews[0];
+            return (
+              '<article class="row group">' +
+              '<div class="title">' +
+              escapeHtml(group.ticket || itemTitle(group)) +
+              "</div>" +
+              '<div class="meta">' +
+              bundles.length +
+              " reviews · " +
+              ago(newest.mtime) +
+              "</div>" +
+              '<div class="revisions">' +
+              blocks.join("") +
+              "</div>" +
+              "</article>"
+            );
+          })
+          .join("");
+      }
+
+      function escapeHtml(value) {
+        return String(value).replace(/[&<>"']/g, function (ch) {
+          return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[ch];
+        });
+      }
+
+      function load() {
+        return fetch("/api/reviews", { cache: "no-store" })
+          .then(function (res) {
+            return res.json();
+          })
+          .then(function (data) {
+            reviews = data.reviews || [];
+            render();
+          });
+      }
+
+      document.getElementById("copynew").addEventListener("click", function () {
+        copyText("Write a review guide for:\n\nWHAT", this);
+      });
+      list.addEventListener("click", function (ev) {
+        var button = ev.target.closest("button[data-copy]");
+        if (!button) return;
+        var item = reviews.find(function (row) {
+          return row.id === button.dataset.copy;
+        });
+        if (item) copyText(rereview(item), button);
+      });
+      q.addEventListener("input", render);
+      document.addEventListener("keydown", function (ev) {
+        if (ev.key === "/" && document.activeElement !== q) {
+          ev.preventDefault();
+          q.focus();
+        }
+      });
+
+      load();
+      document.addEventListener("prg-list-changed", load);
+    </script>
+  </body>
+</html>

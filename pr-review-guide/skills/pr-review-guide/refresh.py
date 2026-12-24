@@ -8,10 +8,15 @@ without diffs, a Human-mode shell when the guide has no Lesson or Story yet,
 and an empty Technical path when that walk is missing.
 
 Usage:
-  python3 refresh.py [--dry-run] [--no-backup] [PATH ...]
+  python3 refresh.py [--dry-run] [PATH ...]
 
 PATH is a guide .html file or a directory of them. With no PATH, refresh
 ~/Developer/tickets/*/reviews/*.html and ~/pr-review-guides/*.html.
+
+Every guide that changes is saved first. versions.py lists the saved versions
+and goes back to one. A guide that cannot be refreshed safely is left as it is
+and reported, and the others are still refreshed. Exit code 1 means at least
+one guide failed.
 """
 from __future__ import annotations
 
@@ -21,8 +26,8 @@ import re
 import sys
 from pathlib import Path
 
-SKILL = Path(__file__).resolve().parent
-TEMPLATE = SKILL / "template.html"
+from guides import TEMPLATE, default_roots, html_files, looks_like_guide, read_whole, write_whole
+from versions import announce, first_copy, keep
 
 SECTION_IDS = {
     "tldr",
@@ -87,18 +92,35 @@ def chrome_hash(template: str) -> str:
     return hashlib.sha256(blob.encode()).hexdigest()[:12]
 
 
-def extract(html: str, tag: str) -> str | None:
-    m = re.search(rf"<{tag}\b[^>]*>.*?</{tag}>", html, re.S | re.I)
+class RefreshError(Exception):
+    """The guide cannot be refreshed without a risk to its content."""
+
+
+def extract_main(html: str) -> str | None:
+    """The guide's <main>. More than one <main> tag means unescaped code: refuse, do not cut."""
+    opens = re.findall(r"<main\b[^>]*>", html, re.I)
+    closes = re.findall(r"</main\s*>", html, re.I)
+    if not opens or not closes:
+        return None
+    if len(opens) > 1 or len(closes) > 1:
+        raise RefreshError("the review holds an unescaped <main> or </main> tag")
+    m = re.search(r"<main\b[^>]*>.*</main\s*>", html, re.S | re.I)
     return m.group(0) if m else None
+
+
+def code_blocks(html: str) -> list[str]:
+    """Every code block and diagram source, byte for byte."""
+    return re.findall(r"<pre\b[^>]*>.*?</pre>", html, re.S | re.I)
+
+
+def swap(pattern: str, new: str, text: str) -> str:
+    """Replace the first match with `new` as it is. A plain re.sub reads backslashes in `new`."""
+    return re.sub(pattern, lambda _match: new, text, count=1, flags=re.S)
 
 
 def extract_title(html: str) -> str | None:
     m = re.search(r"<title>.*?</title>", html, re.S | re.I)
     return m.group(0) if m else None
-
-
-def looks_like_guide(html: str) -> bool:
-    return "<main" in html and ("Review guide" in html or 'id="tldr"' in html or "<details" in html)
 
 
 def add_sec_class(main: str) -> str:
@@ -215,86 +237,92 @@ def upgrade_main(main: str) -> str:
 def restamp(html: str, template: str, digest: str) -> str | None:
     if not looks_like_guide(html):
         return None
-    main = extract(html, "main")
+    main = extract_main(html)
     title = extract_title(html)
     if not main or "<details" not in main:
         return None
     out = template
     if title:
-        out = re.sub(r"<title>.*?</title>", title, out, count=1, flags=re.S)
+        out = swap(r"<title>.*?</title>", title, out)
     out = out.replace('data-prg-chrome=""', f'data-prg-chrome="{digest}"', 1)
     new_main = upgrade_main(main)
     # Filled guides still keep the template comment, which names {{SLOTS}}.
     if re.search(r"<h1>\s*\{\{", new_main):
         return None
-    out = re.sub(r"<main\b[^>]*>.*?</main>", new_main, out, count=1, flags=re.S)
+    out = swap(r"<main\b[^>]*>.*?</main>", new_main, out)
+    verify(main, new_main, out)
     return out
+
+
+def verify(old_main: str, new_main: str, out: str) -> None:
+    """The refresh must keep every code block, except diffs that leave the Go to column."""
+    if new_main not in out:
+        raise RefreshError("the new page does not hold the review as written")
+    kept = code_blocks(strip_goto_diffs(old_main))
+    if code_blocks(new_main) != kept:
+        raise RefreshError("the refresh would change code in the review")
+    if len(re.findall(r"<details\b", new_main)) < len(re.findall(r"<details\b", old_main)):
+        raise RefreshError("the refresh would drop a section")
+
+
+def refresh_file(path: Path, template: str, digest: str, dry_run: bool) -> str:
+    """Refresh one guide and say what happened: skip, ok, would or wrote."""
+    if path.suffix != ".html":
+        return "skip"
+    html = read_whole(path)
+    new = restamp(html, template, digest)
+    if new is None:
+        return "skip"
+    if new == html:
+        return "ok"
+    if dry_run:
+        return "would"
+    announce(first_copy([path]))
+    keep(path)
+    write_whole(path, new)
+    return "wrote"
 
 
 def collect(paths: list[Path]) -> list[Path]:
-    files: list[Path] = []
-    if not paths:
-        home = Path.home()
-        paths = list((home / "Developer" / "tickets").glob("*/reviews"))
-        extra = home / "pr-review-guides"
-        if extra.is_dir():
-            paths.append(extra)
-    for p in paths:
-        if p.is_file() and p.suffix == ".html":
-            files.append(p)
-        elif p.is_dir():
-            files.extend(sorted(p.glob("*.html")))
-    # unique, skip backups
-    seen = set()
-    out = []
-    for f in files:
-        if f.name.endswith(".bak") or f.name.startswith("."):
-            continue
-        rp = f.resolve()
-        if rp not in seen:
-            seen.add(rp)
-            out.append(f)
-    return out
+    """Every guide file once, in order."""
+    files: dict[Path, Path] = {}
+    for path in paths:
+        for file in html_files(path) if path.is_dir() else [path]:
+            files.setdefault(file.resolve(), file)
+    return list(files.values())
 
 
 def main() -> int:
-    ap = argparse.ArgumentParser(description=__doc__)
+    ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("paths", nargs="*", type=Path)
     ap.add_argument("--dry-run", action="store_true")
-    ap.add_argument("--no-backup", action="store_true")
     args = ap.parse_args()
 
-    template = TEMPLATE.read_text()
+    template = TEMPLATE.read_text(encoding="utf-8")
     digest = chrome_hash(template)
-    files = collect(args.paths)
+    missing = [p for p in args.paths if not p.exists()]
+    for path in missing:
+        print(f"fail  {path} (no such file or folder)", file=sys.stderr)
+    files = collect([p for p in args.paths if p.exists()] if args.paths else default_roots())
     if not files:
         print("No HTML guides found.", file=sys.stderr)
         return 1
 
-    changed = skipped = failed = 0
+    counts = {"wrote": 0, "would": 0, "ok": 0, "skip": 0}
+    failed = len(missing)
     for path in files:
-        html = path.read_text()
-        new = restamp(html, template, digest)
-        if new is None:
-            print(f"skip  {path} (not a filled review guide)")
-            skipped += 1
+        try:
+            result = refresh_file(path, template, digest, args.dry_run)
+        except (OSError, UnicodeError, RefreshError) as err:
+            print(f"fail  {path} (left as it is: {err})", file=sys.stderr)
+            failed += 1
             continue
-        if new == html:
-            print(f"ok    {path}")
-            skipped += 1
-            continue
-        if args.dry_run:
-            print(f"would {path}")
-            changed += 1
-            continue
-        if not args.no_backup:
-            bak = path.with_suffix(path.suffix + ".bak")
-            bak.write_text(html)
-        path.write_text(new)
-        print(f"wrote {path}")
-        changed += 1
-    print(f"{changed} updated, {skipped} skipped, {failed} failed")
-    return 0
+        counts[result] += 1
+        note = " (not a filled review guide)" if result == "skip" else ""
+        print(f"{result:<5} {path}{note}")
+    changed = f"{counts['would']} to update" if args.dry_run else f"{counts['wrote']} updated"
+    print(f"{changed}, {counts['ok']} already current, {counts['skip']} skipped, {failed} failed")
+    return 1 if failed else 0
 
 
 if __name__ == "__main__":

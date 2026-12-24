@@ -8,8 +8,9 @@ Usage:
   python3 serve.py [PATH] [--port PORT] [--minutes 30]
 
 PATH is optional. When it names a guide, the printed URL opens that guide.
-A running catalog is reused. Binds to 127.0.0.1 on port 8765.
-Stops after 30 minutes by default.
+A running catalog is reused. Binds to 127.0.0.1 on port 8765, or on the next
+free port when another program holds that one. Stops 30 minutes after the last
+use of a page. Clicking, scrolling and typing count as use. An open tab does not.
 """
 from __future__ import annotations
 
@@ -19,346 +20,37 @@ import html
 import json
 import os
 import plistlib
-import queue
 import re
+import shlex
 import shutil
 import signal
 import subprocess
 import sys
-import threading
 import time
-import urllib.error
-import urllib.request
 from html.parser import HTMLParser
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from urllib.parse import parse_qs, unquote, urlparse
 from xml.parsers.expat import ExpatError
 
+import running
+from guides import SKILL, default_roots, html_files, looks_like_guide, state_dir, tool_version, write_whole
+
 DEFAULT_PORT = 8765
-STATE_PATH = Path("/tmp/prg-serve.json")
-EXTRA_PATH = Path("/tmp/prg-serve-roots.json")
-RELOAD_PATH = "/__prg_reload"
+OLD_ADDED = Path("/tmp/prg-serve-roots.json")
+LIVE_PATH = "/__prg_live.js"
+NOW_PATH = "/__prg_now"
+USED_PATH = "/__prg_used"
 DISCONNECT = (ConnectionResetError, BrokenPipeError, ConnectionAbortedError)
 TITLE_RE = re.compile(r"<h1[^>]*>(.*?)</h1>", re.S | re.I)
 META_RE = re.compile(r'<div class="meta">(.*?)</div>', re.S | re.I)
 TAG_RE = re.compile(r"<[^>]+>")
 
-INDEX_HTML = """<!doctype html>
-<html lang="en">
-  <head>
-    <meta charset="utf-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <title>Review guides</title>
-    <script>
-      (function () {
-        var t = localStorage.getItem("prg-theme");
-        if (t) document.documentElement.dataset.theme = t;
-      })();
-    </script>
-    <style>
-      :root {
-        --bg: #0d1117;
-        --fg: #e6edf3;
-        --mute: #8b949e;
-        --line: #30363d;
-        --card: #161b22;
-        --accent: #58a6ff;
-        --lo: #56d364;
-      }
-      :root[data-theme="light"] {
-        --bg: #fff;
-        --fg: #1f2328;
-        --mute: #656d76;
-        --line: #d0d7de;
-        --card: #f6f8fa;
-        --accent: #0969da;
-        --lo: #1a7f37;
-      }
-      * { box-sizing: border-box; }
-      body {
-        margin: 0;
-        background: var(--bg);
-        color: var(--fg);
-        font: 15px/1.5 system-ui, sans-serif;
-      }
-      main { max-width: 920px; margin: 0 auto; padding: 28px 20px 64px; }
-      h1 { font-size: 28px; margin: 0 0 6px; }
-      .lead { color: var(--mute); margin: 0 0 22px; }
-      .prompt, .row {
-        background: var(--card);
-        border: 1px solid var(--line);
-        border-radius: 10px;
-      }
-      .prompt { padding: 14px 16px; margin-bottom: 18px; }
-      .prompt h2 { font-size: 15px; margin: 0 0 6px; }
-      .prompt p { color: var(--mute); margin: 0 0 10px; }
-      pre {
-        margin: 0 0 10px;
-        white-space: pre-wrap;
-        font: 13px/1.45 ui-monospace, SFMono-Regular, Menlo, monospace;
-      }
-      button, .open {
-        font: inherit;
-        color: var(--fg);
-        background: transparent;
-        border: 1px solid var(--line);
-        border-radius: 8px;
-        padding: 6px 10px;
-        cursor: pointer;
-        text-decoration: none;
-      }
-      button:hover, .open:hover { border-color: var(--accent); }
-      button.copied { color: var(--lo); border-color: var(--lo); }
-      .bar { display: flex; gap: 10px; align-items: center; margin-bottom: 12px; }
-      #q {
-        flex: 1;
-        font: inherit;
-        color: var(--fg);
-        background: var(--card);
-        border: 1px solid var(--line);
-        border-radius: 8px;
-        padding: 8px 10px;
-      }
-      #count { color: var(--mute); white-space: nowrap; }
-      #list { display: grid; gap: 8px; }
-      .row { padding: 12px 14px; display: grid; gap: 4px; }
-      .row a.title { color: var(--fg); font-weight: 650; text-decoration: none; }
-      .row a.title:hover { color: var(--accent); }
-      .row.group > .title { font-size: 22px; font-weight: 700; line-height: 1.25; }
-      .row.group .revisions {
-        margin: 10px 0 2px 18px;
-        padding-left: 16px;
-        border-left: 2px solid var(--line);
-      }
-      .meta, .empty { color: var(--mute); font-size: 13px; }
-      .actions { display: flex; gap: 8px; margin-top: 8px; }
-      .empty { padding: 18px 2px; }
-      .revisions { margin-top: 8px; display: grid; gap: 8px; }
-      .revhead { color: var(--mute); font-size: 12px; font-weight: 650; letter-spacing: 0.02em; }
-      .rev { border-top: 1px solid var(--line); padding-top: 8px; display: grid; gap: 4px; }
-      .rev a.title { font-weight: 600; }
-      .older { margin: 8px 0 4px 36px; }
-      .older > summary {
-        color: var(--mute);
-        font-size: 12px;
-        font-weight: 650;
-        letter-spacing: 0.02em;
-        cursor: pointer;
-      }
-      .older .rev { margin-left: 8px; }
-    </style>
-  </head>
-  <body>
-    <main>
-      <h1>Review guides</h1>
-      <p class="lead">Newest first. Each ticket is one item. Older copies of the same review sit under that review. Search by title, ticket, repo, or file name.</p>
-      <p><button type="button" id="copynew">Copy new review prompt</button></p>
-      <div class="bar">
-        <input id="q" type="search" placeholder="Search reviews" autocomplete="off" />
-        <span id="count"></span>
-      </div>
-      <div id="list"></div>
-    </main>
-    <script>
-      var reviews = [];
-      var q = document.getElementById("q");
-      var list = document.getElementById("list");
-      var count = document.getElementById("count");
 
-      function ago(ms) {
-        var s = Math.max(0, (Date.now() - ms) / 1000);
-        if (s < 45) return "just now";
-        if (s < 3600) return Math.round(s / 60) + " min ago";
-        if (s < 86400) return Math.round(s / 3600) + " h ago";
-        if (s < 86400 * 14) return Math.round(s / 86400) + " d ago";
-        return new Date(ms).toLocaleString();
-      }
+def with_home(body: str) -> str:
+    before, end, after = body.rpartition("</body>")
+    return f"{before}{HOME_LINK}{end}{after}" if end else body + HOME_LINK
 
-      function rereview(item) {
-        return (
-          "Re-review this existing review guide. Keep the current guide and cover only what is new, unless I ask to redo it from scratch.\\n\\n" +
-          "Guide: " + item.path + "\\n" +
-          "Title: " + item.title + "\\n\\n" +
-          "What I want reviewed:\\n\\n" +
-          "WHAT"
-        );
-      }
-
-      function copyText(text, button) {
-        function done() {
-          button.textContent = "Copied";
-          button.classList.add("copied");
-        }
-        if (navigator.clipboard && navigator.clipboard.writeText) {
-          navigator.clipboard.writeText(text).then(done);
-          return;
-        }
-        var area = document.createElement("textarea");
-        area.value = text;
-        document.body.appendChild(area);
-        area.select();
-        document.execCommand("copy");
-        area.remove();
-        done();
-      }
-
-      function matches(item, needle) {
-        if (!needle) return true;
-        return item.search.indexOf(needle) !== -1;
-      }
-
-      function groupsOf(rows) {
-        var groups = [];
-        var index = {};
-        rows.forEach(function (item) {
-          var key = item.ticket || item.id;
-          if (!index[key]) {
-            index[key] = { key: key, ticket: item.ticket, reviews: [] };
-            groups.push(index[key]);
-          }
-          index[key].reviews.push(item);
-        });
-        return groups;
-      }
-
-      function itemTitle(group) {
-        var overview = group.reviews.find(function (item) { return item.file === "guide.html"; });
-        if (overview) return overview.title;
-        return group.ticket || group.reviews[0].title;
-      }
-
-      function reviewRow(item, revision) {
-        return (
-          '<div class="' + (revision ? "rev" : "") + '">' +
-            '<a class="title" href="' + item.url + '">' + escapeHtml(item.title) + "</a>" +
-            '<div class="meta">' + escapeHtml(item.where) + " · " + escapeHtml(item.file) +
-              " · " + ago(item.mtime) + "</div>" +
-            '<div class="actions">' +
-              '<a class="open" href="' + item.url + '">Open</a>' +
-              '<button type="button" data-copy="' + item.id + '">Copy re-review prompt</button>' +
-            "</div>" +
-          "</div>"
-        );
-      }
-
-      function reviewGroups(rows) {
-        var groups = [];
-        var index = {};
-        rows.forEach(function (item) {
-          var key = item.review || item.id;
-          if (!index[key]) {
-            index[key] = [];
-            groups.push(index[key]);
-          }
-          index[key].push(item);
-        });
-        return groups;
-      }
-
-      function reviewBlock(files, needle, ticketHit) {
-        var current = files[0];
-        var older = files.slice(1);
-        if (needle && !ticketHit) {
-          var currentHit = matches(current, needle);
-          older = older.filter(function (item) { return matches(item, needle); });
-          if (!currentHit && !older.length) return "";
-        }
-        var html = reviewRow(current, true);
-        if (older.length) {
-          var open = needle && !ticketHit && !matches(current, needle) ? " open" : "";
-          html +=
-            '<details class="older"' + open + ">" +
-              "<summary>Revisions (" + older.length + ")</summary>" +
-              older.map(function (item) { return reviewRow(item, true); }).join("") +
-            "</details>";
-        }
-        return html;
-      }
-
-      function render() {
-        var needle = q.value.trim().toLowerCase();
-        var all = groupsOf(reviews);
-        var shown = [];
-        all.forEach(function (group) {
-          var ticketHit = needle && (group.ticket || "").toLowerCase().indexOf(needle) !== -1;
-          var matched = group.reviews.filter(function (item) {
-            return ticketHit || matches(item, needle);
-          });
-          if (!matched.length) return;
-          shown.push({ group: group, matched: matched });
-        });
-        count.textContent = shown.length + " of " + all.length;
-        if (!reviews.length) {
-          list.innerHTML = '<p class="empty">No review guides yet.</p>';
-          return;
-        }
-        if (!shown.length) {
-          list.innerHTML = '<p class="empty">No reviews match that search.</p>';
-          return;
-        }
-        list.innerHTML = shown.map(function (entry) {
-          var group = entry.group;
-          var bundles = reviewGroups(group.reviews);
-          if (group.reviews.length === 1) {
-            return '<article class="row">' + reviewRow(group.reviews[0], false) + "</article>";
-          }
-          var blocks = bundles.map(function (files) {
-            return reviewBlock(files, needle, !needle || (group.ticket || "").toLowerCase().indexOf(needle) !== -1);
-          }).filter(Boolean);
-          var newest = group.reviews[0];
-          return (
-            '<article class="row group">' +
-              '<div class="title">' + escapeHtml(group.ticket || itemTitle(group)) + "</div>" +
-              '<div class="meta">' +
-                bundles.length + " reviews · " + ago(newest.mtime) + "</div>" +
-              '<div class="revisions">' + blocks.join("") + "</div>" +
-            "</article>"
-          );
-        }).join("");
-      }
-
-      function escapeHtml(value) {
-        return String(value).replace(/[&<>"']/g, function (ch) {
-          return ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[ch];
-        });
-      }
-
-      function load() {
-        return fetch("/api/reviews", { cache: "no-store" })
-          .then(function (res) { return res.json(); })
-          .then(function (data) {
-            reviews = data.reviews || [];
-            render();
-          });
-      }
-
-      document.getElementById("copynew").addEventListener("click", function () {
-        copyText("Write a review guide for:\\n\\nWHAT", this);
-      });
-      list.addEventListener("click", function (ev) {
-        var button = ev.target.closest("button[data-copy]");
-        if (!button) return;
-        var item = reviews.find(function (row) { return row.id === button.dataset.copy; });
-        if (item) copyText(rereview(item), button);
-      });
-      q.addEventListener("input", render);
-      document.addEventListener("keydown", function (ev) {
-        if (ev.key === "/" && document.activeElement !== q) {
-          ev.preventDefault();
-          q.focus();
-        }
-      });
-
-      load();
-      var es = new EventSource("/__prg_reload");
-      es.onmessage = function (ev) {
-        if (ev.data === "catalog") load();
-      };
-    </script>
-  </body>
-</html>
-"""
 
 HOME_LINK = """<a data-prg-home href="/" style="position:fixed;top:12px;right:12px;z-index:50;font:13px/1 system-ui,sans-serif;padding:7px 10px;border:1px solid var(--line,#30363d);border-radius:8px;background:var(--card,#161b22);color:var(--fg,#e6edf3);text-decoration:none">All reviews</a>
 """
@@ -428,29 +120,6 @@ def open_in_workspace(link: str) -> bool:
         return False
 
 
-OPEN_SCRIPT = """<script data-prg-open>
-(function () {
-  document.addEventListener("click", function (ev) {
-    var a = ev.target.closest && ev.target.closest("a");
-    if (!a || ev.button !== 0 || ev.metaKey || ev.ctrlKey || ev.shiftKey || ev.altKey) return;
-    var href = a.getAttribute("href") || a.getAttribute("xlink:href") || "";
-    if (!/^(cursor|vscode|vscode-insiders|windsurf):\\/\\/file\\//.test(href)) return;
-    ev.preventDefault();
-    fetch("__OPEN_PATH__", {
-      method: "POST",
-      headers: { "__OPEN_HEADER__": "1" },
-      body: href
-    }).then(function (res) {
-      if (!res.ok) location.href = href;
-    }, function () {
-      location.href = href;
-    });
-  }, true);
-})();
-</script>
-""".replace("__OPEN_PATH__", OPEN_PATH).replace("__OPEN_HEADER__", OPEN_HEADER)
-
-
 def plain(fragment: str) -> str:
     text = TAG_RE.sub("", fragment)
     return html.unescape(re.sub(r"\s+", " ", text)).strip()
@@ -460,60 +129,55 @@ def guide_id(path: Path) -> str:
     return hashlib.sha256(str(path.resolve()).encode()).hexdigest()[:16]
 
 
-def default_roots() -> list[Path]:
-    home = Path.home()
-    roots: list[Path] = []
-    guides = home / "pr-review-guides"
-    if guides.is_dir():
-        roots.append(guides)
-    tickets = home / "Developer" / "tickets"
-    if tickets.is_dir():
-        roots.extend(sorted(p for p in tickets.glob("*/reviews") if p.is_dir()))
-    return roots
+def added() -> list[Path]:
+    """Guides and folders the user opened from outside the usual folders."""
+    file = state_dir() / "added.json"
+    known: list[str] = []
+    for source in (file, OLD_ADDED):
+        try:
+            if source.stat().st_uid != os.getuid():
+                continue
+            data = json.loads(source.read_text(encoding="utf-8"))
+        except (OSError, ValueError):
+            continue
+        known += [item for item in data if isinstance(item, str)] if isinstance(data, list) else []
+    return [path for path in map(Path, dict.fromkeys(known)) if path.is_absolute() and path.exists()]
 
 
-def extra_roots() -> list[Path]:
-    if not EXTRA_PATH.is_file():
-        return []
-    try:
-        data = json.loads(EXTRA_PATH.read_text())
-    except (OSError, json.JSONDecodeError):
-        return []
-    roots = []
-    for item in data if isinstance(data, list) else []:
-        path = Path(str(item)).expanduser()
-        if path.is_dir():
-            roots.append(path.resolve())
-    return roots
-
-
-def remember_root(path: Path) -> None:
-    root = path.resolve()
-    if root.is_file():
-        root = root.parent
-    known = {p.resolve() for p in default_roots() + extra_roots()}
-    if root in known:
+def add(path: Path) -> None:
+    """Remember one guide, or one folder of guides. Nothing else in a guide's folder is added."""
+    path = path.resolve()
+    known = added()
+    folder = path if path.is_dir() else path.parent
+    if path in known or folder in known or folder in {root.resolve() for root in default_roots()}:
         return
-    extras = [str(p) for p in extra_roots()]
-    extras.append(str(root))
-    EXTRA_PATH.write_text(json.dumps(extras))
+    write_whole(state_dir() / "added.json", json.dumps([str(p) for p in [*known, path]], indent=2))
+
+
+_looks: dict[Path, tuple[tuple[int, int], bool]] = {}
+
+
+def is_guide(path: Path) -> bool:
+    """Whether a page is a review guide. Read again only when the file changes."""
+    try:
+        stat = path.stat()
+        key = (stat.st_mtime_ns, stat.st_size)
+        if _looks.get(path, (None, False))[0] != key:
+            _looks[path] = (key, looks_like_guide(path.read_text(encoding="utf-8", errors="replace")))
+    except OSError:
+        return False
+    return _looks[path][1]
 
 
 def review_files() -> list[Path]:
-    seen: set[Path] = set()
-    files: list[Path] = []
-    for root in default_roots() + extra_roots():
-        if not root.is_dir():
-            continue
-        for path in root.glob("*.html"):
-            if path.name.endswith(".bak") or path.name.startswith("."):
-                continue
-            resolved = path.resolve()
-            if resolved in seen or not resolved.is_file():
-                continue
-            seen.add(resolved)
-            files.append(resolved)
-    return files
+    """Every page in the usual folders, and the guides the user added."""
+    files: dict[Path, None] = {}
+    for root in default_roots():
+        files.update(dict.fromkeys(page.resolve() for page in html_files(root)))
+    for path in added():
+        pages = html_files(path) if path.is_dir() else [path]
+        files.update(dict.fromkeys(page for page in map(Path.resolve, pages) if is_guide(page)))
+    return list(files)
 
 
 REVIEW_FILE_RE = re.compile(r"^guide-(.+?)-(\d+)(?:-.+)?\.html$")
@@ -963,145 +627,52 @@ def guide_for_filename(name: str) -> Path | None:
     return None
 
 
-def stamp() -> tuple[tuple[str, int, int], ...]:
-    out = []
-    for path in review_files():
+def stamp(paths: list[Path]) -> str:
+    """A short text that changes when any of the files changes."""
+    seen = []
+    for path in paths:
         try:
-            st = path.stat()
-            out.append((str(path), st.st_mtime_ns, st.st_size))
-        except FileNotFoundError:
-            out.append((str(path), 0, 0))
-    return tuple(out)
-
-
-def pid_command(pid: int) -> str:
-    try:
-        out = subprocess.check_output(
-            ["ps", "-p", str(pid), "-o", "command="], text=True
-        )
-        return out.strip()
-    except (OSError, subprocess.CalledProcessError):
-        return ""
-
-
-def is_our_server(pid: int) -> bool:
-    return "serve.py" in pid_command(pid)
-
-
-def listener_pids(port: int) -> list[int]:
-    try:
-        out = subprocess.check_output(
-            ["lsof", "-nP", f"-iTCP:{port}", "-sTCP:LISTEN", "-t"],
-            text=True,
-            stderr=subprocess.DEVNULL,
-        )
-    except (OSError, subprocess.CalledProcessError):
-        return []
-    pids = []
-    for line in out.splitlines():
-        try:
-            pids.append(int(line.strip()))
-        except ValueError:
-            continue
-    return pids
-
-
-def stop_pid(pid: int) -> None:
-    if pid <= 0 or pid == os.getpid():
-        return
-    try:
-        os.kill(pid, signal.SIGTERM)
-    except OSError:
-        return
-    for _ in range(20):
-        try:
-            os.kill(pid, 0)
+            stat = path.stat()
+            seen.append(f"{path}\0{stat.st_mtime_ns}\0{stat.st_size}")
         except OSError:
-            return
-        time.sleep(0.1)
-    try:
-        os.kill(pid, signal.SIGKILL)
-    except OSError:
-        pass
+            seen.append(str(path))
+    return hashlib.sha256("\n".join(seen).encode("utf-8", "surrogateescape")).hexdigest()[:16]
 
 
-def stop_existing(port: int) -> None:
-    pids: set[int] = set()
-    if STATE_PATH.is_file():
-        try:
-            data = json.loads(STATE_PATH.read_text())
-            pids.add(int(data["pid"]))
-        except (OSError, ValueError, KeyError, json.JSONDecodeError):
-            pass
-    for old in Path("/tmp").glob("prg-serve-*.json"):
-        try:
-            data = json.loads(old.read_text())
-            pids.add(int(data["pid"]))
-        except (OSError, ValueError, KeyError, json.JSONDecodeError):
-            pass
-        try:
-            old.unlink()
-        except OSError:
-            pass
-    for pid in listener_pids(port):
-        pids.add(pid)
-    for pid in pids:
-        if is_our_server(pid):
-            stop_pid(pid)
-    leftover = [pid for pid in listener_pids(port) if pid != os.getpid()]
-    if leftover:
-        raise SystemExit(
-            f"Port {port} is in use by pid {leftover[0]}, which is not the guide preview."
-        )
+def restart_command(port: int, guide: Path | None) -> str:
+    command = ["python3", str(SKILL / "serve.py")]
+    if guide:
+        command.append(str(guide))
+    if port != DEFAULT_PORT:
+        command += ["--port", str(port)]
+    return shlex.join(command)
 
 
-def catalog_alive(port: int) -> str | None:
-    if not STATE_PATH.is_file():
-        return None
-    try:
-        data = json.loads(STATE_PATH.read_text())
-        pid = int(data["pid"])
-    except (OSError, ValueError, KeyError, json.JSONDecodeError):
-        return None
-    if not is_our_server(pid) or pid not in listener_pids(port):
-        return None
-    try:
-        with urllib.request.urlopen(
-            f"http://127.0.0.1:{port}/api/reviews", timeout=1
-        ) as res:
-            if res.status != 200:
-                return None
-    except (urllib.error.URLError, TimeoutError, OSError):
-        return None
-    return f"http://127.0.0.1:{port}/"
+def with_live(body: str, attributes: dict[str, str]) -> str:
+    """The page with the live script at its end."""
+    text = "".join(f' data-{name}="{html.escape(value)}"' for name, value in attributes.items())
+    tag = f'<script src="{LIVE_PATH}"{text}></script>\n'
+    before, end, after = body.rpartition("</body>")
+    return f"{before}{tag}{end}{after}" if end else body + tag
 
 
 class GuideServer(ThreadingHTTPServer):
     daemon_threads = True
     allow_reuse_address = True
 
-    def __init__(self, addr, handler):
-        super().__init__(addr, handler)
-        self.clients: list[tuple[queue.Queue[str], str]] = []
-        self.clients_lock = threading.Lock()
-        self.stopping = threading.Event()
+    def __init__(self, port: int, minutes: float) -> None:
+        super().__init__(("127.0.0.1", port), GuideHandler)
+        self.port = self.server_address[1]
+        self.minutes = minutes
+        self.last_use = time.monotonic()
 
-    def add_client(self, channel: str) -> queue.Queue[str]:
-        q: queue.Queue[str] = queue.Queue()
-        with self.clients_lock:
-            self.clients.append((q, channel))
-        return q
+    def used(self) -> None:
+        self.last_use = time.monotonic()
 
-    def drop_client(self, q: queue.Queue[str]) -> None:
-        with self.clients_lock:
-            self.clients = [item for item in self.clients if item[0] is not q]
-
-    def notify(self, message: str, channel: str | None = None) -> None:
-        with self.clients_lock:
-            clients = list(self.clients)
-        for q, client_channel in clients:
-            if channel is None or client_channel == channel:
-                q.put(message)
+    def service_actions(self) -> None:
+        """Runs twice a second. Stops the list when nobody has used it for a while."""
+        if time.monotonic() - self.last_use > self.minutes * 60:
+            raise KeyboardInterrupt  # The one way out of serve_forever that needs no second thread.
 
     def handle_error(self, request, client_address) -> None:
         err = sys.exc_info()[1]
@@ -1121,20 +692,25 @@ class GuideHandler(BaseHTTPRequestHandler):
 
     def log_message(self, fmt: str, *args) -> None:
         msg = fmt % args
-        if "favicon.ico" in msg:
+        if any(quiet in msg for quiet in ("favicon.ico", LIVE_PATH, NOW_PATH, USED_PATH)):
             return
         sys.stderr.write("%s - %s\n" % (self.address_string(), msg))
 
     def do_POST(self) -> None:
         # The custom header forces a preflight, so another site cannot send this request.
         # The Host check stops DNS rebinding.
-        port = self.server.server_address[1]
+        port = self.server.port
+        path = urlparse(self.path).path
         if (
-            urlparse(self.path).path != OPEN_PATH
+            path not in (OPEN_PATH, USED_PATH)
             or not self.headers.get(OPEN_HEADER)
             or self.headers.get("Host") not in (f"127.0.0.1:{port}", f"localhost:{port}")
         ):
             self.send_error(403, "Forbidden")
+            return
+        self.server.used()
+        if path == USED_PATH:
+            self._empty(204)
             return
         try:
             length = min(int(self.headers.get("Content-Length") or 0), 4096)
@@ -1142,8 +718,7 @@ class GuideHandler(BaseHTTPRequestHandler):
         except (ValueError, UnicodeDecodeError):
             link = ""
         if open_in_workspace(link):
-            self.send_response(204)
-            self.end_headers()
+            self._empty(204)
             return
         self.send_error(404, "No workspace for this link")
 
@@ -1151,25 +726,41 @@ class GuideHandler(BaseHTTPRequestHandler):
         parsed = urlparse(self.path)
         path = unquote(parsed.path)
         if path == "/favicon.ico":
-            self.send_response(204)
-            self.end_headers()
+            self._empty(204)
             return
-        if path == RELOAD_PATH:
-            self._sse(parsed.query)
+        if path == LIVE_PATH:
+            self._send(200, "text/javascript; charset=utf-8", (SKILL / "live.js").read_bytes())
             return
-        base = f"http://127.0.0.1:{self.server.server_address[1]}/"
+        if path == NOW_PATH:
+            self._now(parsed.query)
+            return
+        if path == running.STATUS_PATH:
+            self._json(
+                {
+                    "app": running.APP,
+                    "version": tool_version(),
+                    "pid": os.getpid(),
+                    "uid": os.getuid(),
+                    "minutes": self.server.minutes,
+                }
+            )
+            return
+        base = f"http://127.0.0.1:{self.server.port}/"
         if path in ("", "/"):
+            self.server.used()
             if wants_markdown(parsed.query):
                 body = catalog_markdown(base).encode()
                 self._send(200, "text/markdown; charset=utf-8", body)
                 return
-            self._send(200, "text/html; charset=utf-8", INDEX_HTML.encode())
+            page = (SKILL / "catalog.html").read_text(encoding="utf-8")
+            self._page(page, NOW_PATH, stamp(review_files()), None)
             return
         if path == "/api/reviews":
-            body = json.dumps({"reviews": catalog(), "groups": grouped_catalog(catalog())}).encode()
-            self._send(200, "application/json; charset=utf-8", body)
+            rows = catalog()
+            self._json({"reviews": rows, "groups": grouped_catalog(rows)})
             return
         if path.startswith("/g/"):
+            self.server.used()
             ident = path[3:]
             if wants_markdown(parsed.query):
                 self._guide_markdown(ident, base)
@@ -1185,6 +776,33 @@ class GuideHandler(BaseHTTPRequestHandler):
         self.send_header("Cache-Control", "no-store")
         self.end_headers()
         self.wfile.write(data)
+
+    def _empty(self, status: int) -> None:
+        self.send_response(status)
+        self.end_headers()
+
+    def _json(self, value: dict) -> None:
+        self._send(200, "application/json; charset=utf-8", json.dumps(value).encode())
+
+    def _now(self, query: str) -> None:
+        """What an open page asks every second. It is not a use of the list."""
+        ident = parse_qs(query).get("guide", [""])[0]
+        target = find_guide(ident) if ident else None
+        if ident and target is None:
+            self._json({"stamp": ""})
+            return
+        self._json({"stamp": stamp([target] if target else review_files())})
+
+    def _page(self, body: str, now: str, seen: str, guide: Path | None) -> None:
+        attributes = {
+            "now": now,
+            "stamp": seen,
+            "restart": restart_command(self.server.port, guide),
+            "pause": str(int(min(20.0, self.server.minutes * 15) * 1000)),
+        }
+        if guide:
+            attributes["guide"] = guide_id(guide)
+        self._send(200, "text/html; charset=utf-8", with_live(body, attributes).encode("utf-8"))
 
     def _guide_markdown(self, ident: str, base: str) -> None:
         row = next((item for item in catalog() if item["id"] == ident), None)
@@ -1208,157 +826,107 @@ class GuideHandler(BaseHTTPRequestHandler):
                 return
             self.send_error(404, "Guide not found")
             return
-        body = rewrite_html_guide_links(target.read_text(encoding="utf-8"), target)
-        body = body.replace(WORKSPACE_FIRST_NOTE, "")
-        snippet = (
-            HOME_LINK
-            + "<script data-prg-reload>\n"
-            + "(function () {\n"
-            + "  if (window.__prgReload) return;\n"
-            + "  window.__prgReload = true;\n"
-            + f"  var id = {json.dumps(ident)};\n"
-            + '  var es = new EventSource("/__prg_reload?guide=" + id);\n'
-            + "  es.onmessage = function (ev) {\n"
-            + '    if (ev.data === "reload") location.reload();\n'
-            + "  };\n"
-            + "})();\n"
-            + "</script>\n"
-            + OPEN_SCRIPT
-        )
-        if "data-prg-reload" not in body:
-            if "</body>" in body:
-                body = body.replace("</body>", snippet + "  </body>", 1)
-            else:
-                body += snippet
-        self._send(200, "text/html; charset=utf-8", body.encode("utf-8"))
-
-    def _sse(self, query: str) -> None:
-        channel = "catalog"
-        if query.startswith("guide="):
-            channel = query.split("=", 1)[1]
-        q = self.server.add_client(channel)
-        self.send_response(200)
-        self.send_header("Content-Type", "text/event-stream")
-        self.send_header("Cache-Control", "no-store")
-        self.send_header("Connection", "keep-alive")
-        self.end_headers()
+        seen = stamp([target])
         try:
-            self.wfile.write(b": connected\n\n")
-            self.wfile.flush()
-            while not self.server.stopping.is_set():
-                try:
-                    msg = q.get(timeout=15)
-                except queue.Empty:
-                    self.wfile.write(b": ping\n\n")
-                    self.wfile.flush()
-                    continue
-                self.wfile.write(f"data: {msg}\n\n".encode())
-                self.wfile.flush()
-        except DISCONNECT:
-            pass
-        except OSError:
-            pass
-        finally:
-            self.server.drop_client(q)
+            body = target.read_text(encoding="utf-8", errors="replace")
+        except OSError as err:
+            self.send_error(500, "The guide file could not be read", str(err))
+            return
+        body = rewrite_html_guide_links(body, target).replace(WORKSPACE_FIRST_NOTE, "")
+        body = with_home(body)
+        self._page(body, f"{NOW_PATH}?guide={guide_id(target)}", seen, target)
 
 
-def watch_loop(httpd: GuideServer) -> None:
-    last = {path: meta for path, *meta in ((row[0], row[1], row[2]) for row in stamp())}
-    while not httpd.stopping.wait(0.4):
-        now_rows = stamp()
-        now = {path: (mtime, size) for path, mtime, size in now_rows}
-        if now == last:
+def port_number(text: str) -> int:
+    port = int(text)
+    if not 1 <= port <= 65535:
+        raise argparse.ArgumentTypeError("a port is a number from 1 to 65535")
+    return port
+
+
+def some_minutes(text: str) -> float:
+    minutes = float(text)
+    if not 0 < minutes < float("inf"):
+        raise argparse.ArgumentTypeError("the minutes must be more than 0")
+    return minutes
+
+
+def note(text: str) -> None:
+    print(text, file=sys.stderr, flush=True)
+
+
+def reuse_or_bind(wanted: int | None, minutes: float) -> running.Running | GuideServer:
+    """The list that already runs, or a new one on the first port that no other program holds."""
+    first = wanted or DEFAULT_PORT
+    ports = list(range(first, min(first + running.PORTS_TO_TRY, 65536)))
+    look = ports if wanted else list(dict.fromkeys(running.known_ports() + ports))
+    ours = [found for port in look if running.taken(port) and (found := running.find(port))]
+    for found in ours:
+        if not running.older(found):
+            return found
+        note(f"Replacing the list of version {found.version} with version {tool_version()}.")
+        running.stop(found)
+    for port in ports:
+        if running.taken(port):
+            note(f"Port {port} belongs to another program. Trying the next one.")
             continue
-        time.sleep(0.15)
-        now_rows = stamp()
-        now = {path: (mtime, size) for path, mtime, size in now_rows}
-        changed = [
-            path for path, meta in now.items() if last.get(path) != meta
-        ]
-        last = now
-        httpd.notify("catalog", "catalog")
-        for path in changed:
-            httpd.notify("reload", guide_id(Path(path)))
+        try:
+            return GuideServer(port, minutes)
+        except OSError as err:
+            note(f"Port {port} cannot be used: {err.strerror or err}. Trying the next one.")
+    raise SystemExit(f"No free port from {ports[0]} to {ports[-1]}. Name another one with --port.")
 
 
-def stop_later(httpd: GuideServer, seconds: float) -> None:
-    if httpd.stopping.wait(seconds):
-        return
-    httpd.stopping.set()
-    httpd.notify("reload")
-    threading.Thread(target=httpd.shutdown, daemon=True).start()
+def target_of(path: Path | None) -> Path | None:
+    if path is None:
+        return None
+    path = path.expanduser().resolve()
+    if not path.exists():
+        raise SystemExit(f"No such file or folder: {path}")
+    if path.is_file() and not (path.suffix == ".html" and is_guide(path)):
+        raise SystemExit(f"Not a review guide: {path}")
+    return path
 
 
-def open_url(port: int, target: Path | None) -> str:
+def url_of(port: int, target: Path | None) -> str:
     base = f"http://127.0.0.1:{port}/"
-    if target is None:
-        return base
-    path = target.resolve()
-    if path.is_dir():
-        return base
-    if path.is_file() and path.suffix == ".html":
-        remember_root(path)
-        return base + "g/" + guide_id(path)
-    raise SystemExit(f"Not a guide HTML file or directory: {path}")
+    return base if target is None or target.is_dir() else f"{base}g/{guide_id(target)}"
 
 
 def main() -> int:
-    ap = argparse.ArgumentParser(description=__doc__)
-    ap.add_argument("path", nargs="?", type=Path)
-    ap.add_argument("--port", type=int, default=DEFAULT_PORT)
-    ap.add_argument("--minutes", type=float, default=30)
+    ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    ap.add_argument("path", nargs="?", type=Path, help="a guide, or a folder of guides")
+    ap.add_argument("--port", type=port_number, help=f"first port to try, {DEFAULT_PORT} by default")
+    ap.add_argument("--minutes", type=some_minutes, help="stop this long after the last use, 30 by default")
+    ap.add_argument("--version", action="version", version=tool_version())
     args = ap.parse_args()
 
-    target = args.path.resolve() if args.path else None
-    if target is not None and target.is_dir():
-        remember_root(target)
+    target = target_of(args.path)
+    if target:
+        add(target)
 
-    live = catalog_alive(args.port)
-    if live:
-        url = open_url(args.port, target)
-        print(url, flush=True)
+    httpd = reuse_or_bind(args.port, args.minutes or 30)
+    if isinstance(httpd, running.Running):
+        print(url_of(httpd.port, target), flush=True)
+        if args.minutes and args.minutes != httpd.minutes:
+            note(f"The list was already running. It still stops after {httpd.minutes:g} minutes without use.")
         return 0
 
-    url = open_url(args.port, target)
-    stop_existing(args.port)
-    httpd = GuideServer(("127.0.0.1", args.port), GuideHandler)
-    STATE_PATH.write_text(
-        json.dumps(
-            {
-                "pid": os.getpid(),
-                "url": f"http://127.0.0.1:{args.port}/",
-                "port": args.port,
-                "catalog": True,
-            }
-        )
-    )
-    print(url, flush=True)
-    print(
-        f"catalog on port {args.port}, hot reload on, stops in {args.minutes:g} minutes",
-        file=sys.stderr,
-        flush=True,
-    )
+    def stop(_signal: int, _frame: object) -> None:
+        raise KeyboardInterrupt
 
-    watcher = threading.Thread(target=watch_loop, args=(httpd,), daemon=True)
-    watcher.start()
-    timer = threading.Thread(
-        target=stop_later, args=(httpd, max(args.minutes, 0) * 60), daemon=True
-    )
-    timer.start()
+    signal.signal(signal.SIGTERM, stop)
+    running.write_state(httpd.port)
+    print(url_of(httpd.port, target), flush=True)
+    note(f"Review list {tool_version()} on port {httpd.port}. It stops after {httpd.minutes:g} minutes without use.")
     try:
         httpd.serve_forever()
     except KeyboardInterrupt:
         pass
     finally:
-        httpd.stopping.set()
         httpd.server_close()
-        if STATE_PATH.is_file():
-            try:
-                data = json.loads(STATE_PATH.read_text())
-                if data.get("pid") == os.getpid():
-                    STATE_PATH.unlink()
-            except (OSError, json.JSONDecodeError):
-                pass
+        running.clear_state(httpd.port)
+    note(f"The review list has stopped. Start it again with: {restart_command(httpd.port, target)}")
     return 0
 
 
