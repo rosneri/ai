@@ -7,16 +7,23 @@ Scratch words: "from scratch", "redo", "regenerate", "rebuild the guide".
 
 ## Find the existing guide
 
-Look for a filled HTML guide for this PR or branch:
+```
+python3 find.py --repo <owner>/<name> --pr <n> --folder <where a new guide would go>
+```
 
-- the path the user named
-- ticket `reviews/guide-<repo>-<n>.html`, and `reviews/guide.html` when it is this PR
-- `~/pr-review-guides/pr-review-<number-or-branch>.html`
+Use `--branch <name>` when there is no PR. Two repositories can have a PR with the
+same number, so never pick a guide by its file name.
 
-A filled guide has `<main>` with `<details>` and a recorded SHA in
-`reviewed at <sha>`. Prefer the full SHA when the page stores it.
+- `guide`: this is the guide to update. An `older` one stays as it is.
+- `ask`: an old guide that does not say which PR it is about. Ask the user if it is
+  this one. If not, or if they do not know, leave it and make a new guide.
+- Only `write`: this is a first run. Guide the whole current diff and write it there.
 
-If none exists, this is a first run. Guide the whole current diff.
+When the user named a guide themselves, use that one. If its header names another
+repository or PR than the one asked for, say so and stop.
+
+The guide's commit is `data-head` on `<main>`. An older guide has it only in
+`reviewed at <sha>` in the header. Prefer the full SHA.
 
 ## Find what changed
 
@@ -80,7 +87,8 @@ touch. Do not reread the whole PR. What each state means for the guide:
 
 Update only what those changes touch:
 
-- header SHA, size block, file lists
+- `data-head` and the other `data-` values on `<main>`, header SHA, size block, file lists.
+  Add the values to an older guide that has none
 - What matters, impact, risks, diagrams, and Human steps whose facts moved
 - new files, new rules, new risks from the new commits
 - items whose code, line numbers, or claims the new commits invalidate

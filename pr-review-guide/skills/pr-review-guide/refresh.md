@@ -34,4 +34,24 @@ python3 refresh.py PATH
 Skips a file that is not a filled guide (`<main>` with `<details>`).
 Exit code 1 means at least one guide failed. Tell the user which and why.
 
+A refresh keeps the guide's date, so it does not move up in the list.
+
 To go back: `python3 versions.py list PATH`, then `python3 versions.py restore PATH NUMBER`.
+
+## Guides that an old refresh damaged
+
+Refreshing with version 0.1.0 could change backslashes in a guide's code. When the user asks
+to check for damaged guides, or a guide shows broken code:
+
+```
+python3 damage.py [PATH ...]
+```
+
+It changes nothing and answers `fine`, `damaged`, `rebuild` or `cannot tell` for each guide, with
+the reason. Show the user that list. Then:
+
+- `damaged`: offer the repair. After a yes, run `python3 damage.py --repair PATH ...`. Only the
+  damaged code changes, and the damaged version is kept.
+- `rebuild`: the guide may describe someone else's work, from a rerun after a merge. Offer a
+  scratch rebuild ([update.md](update.md)).
+- `cannot tell`: say why. Text and diagrams can be compared only when a saved version exists.

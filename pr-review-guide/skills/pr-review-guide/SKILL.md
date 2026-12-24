@@ -75,7 +75,7 @@ guide. Rebuild from scratch only when the user asks.
 - **Why this task**: business need or technical reasoning, stated vs inferred vs not stated:
   [why-this-task.md](why-this-task.md).
 - Record the head SHA; the guide is a snapshot of it and says so. Prefer the full SHA.
-- **Existing guide.** After you resolve the target, look for a filled guide
+- **Existing guide.** After you resolve the target, look for a filled guide with `find.py`
   ([update.md](update.md)). If one exists and the user did not ask for scratch:
   no change in the PR itself → template refresh only, then stop.
   New commits → continue, but read and write only for that incremental diff.
@@ -204,11 +204,13 @@ Fill in [template.html](template.html) (premade layout: Human and Detailed modes
 Story, and Technical paths, dark by default with a persisted light toggle, sticky contents sidebar,
 collapsible sections, importance chips, syntax-highlighted snippets with copy buttons, print
 styles; Mermaid follows the theme). Fill only the slots, do not
-redesign the page. Write a single self-contained file:
-`pr-review-<number-or-branch>.html` at the path the user named. Default: a folder **outside** any
-repo (`~/pr-review-guides/`) unless the current directory is the user's own repo; never write
+redesign the page. Write a single self-contained file at the path the user named, or at the
+`write` path that `find.py` printed ([update.md](update.md)); it never belongs to another PR's guide.
+Default: a folder **outside** any repo (`~/pr-review-guides/`) unless the current directory is the user's own repo; never write
 generated files into a repo you are only reviewing.
 
+- Fill the `data-` values on `<main>`: `{{REPO}}` is `owner/name`, `{{PR_NUMBER}}` is the number or empty,
+  `{{SHA}}` is the full SHA. The tools match a guide to its PR by them.
 - Keep section order and anchors; replace every `{{PLACEHOLDER}}`, including `{{LESSON}}`, `{{STORY}}`, and `{{TECHNICAL}}`. Reader tool: [ask-more.md](ask-more.md). A section that is entirely
   "Not affected by this PR" gets `data-na` on its `<details>` tag: the page moves it to the end.
 - **Links.** Every file mention is an `<a>` that opens in the user's editor: `EDITOR_BASE` + an
@@ -218,7 +220,7 @@ generated files into a repo you are only reviewing.
 - **Suggestions.** Fill only when asked. Otherwise `data-na` and "Code review not requested."
 - **Refresh old guides.** After a template change, or when the user asks to update existing
   reviews: [refresh.md](refresh.md). Keep the review content; restamp chrome and the small
-  content migrations in that file.
+  content migrations in that file. The same file has the check for guides that version 0.1.0 damaged.
 - **Additive rerun.** A later run on the same PR follows [update.md](update.md).
   No PR diff: refresh the template if it changed, and stop. New commits: patch
   only what those commits change. Scratch rebuild only when asked.

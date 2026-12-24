@@ -113,6 +113,17 @@ class Serve(ToolCase):
         self.start()
         self.assertEqual(self.files_in_list(), ["guide-api-1.html", "mine.html"])
 
+    def test_one_current_guide_for_each_pull_request(self) -> None:
+        older = self.page("guide.html", guide(), self.home / "Developer" / "tickets" / "DEV-1" / "reviews")
+        os.utime(older, (1, 1))
+        self.page("other.html", guide().replace('data-pr="3318"', 'data-pr="9"'))
+        self.start()
+        rows = json.loads(self.get(f"http://127.0.0.1:{self.port}/api/reviews"))["reviews"]
+        states = {row["file"]: (row["pull"], row["state"]) for row in rows}
+        self.assertEqual(
+            states, {"guide-api-1.html": (3318, "current"), "guide.html": (3318, "older"), "other.html": (9, "")}
+        )
+
     def test_an_added_folder_shows_only_its_guides(self) -> None:
         folder = self.home / "team"
         self.page("one.html", guide(), folder)

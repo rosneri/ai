@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="en" data-prg-chrome="">
+<html lang="en" data-prg-chrome="" data-prg-version="0.3.0">
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
@@ -1119,9 +1119,16 @@
           <button id="askopen" class="ask-ui" title="Your questions about this guide">
             Questions <span class="badge" id="askbadge">0</span>
           </button>
+          <small id="toolversion"></small>
         </div>
       </aside>
-      <main>
+      <main
+        data-repo="{{REPO}}"
+        data-pr="{{PR_NUMBER}}"
+        data-branch="{{HEAD}}"
+        data-base="{{BASE}}"
+        data-head="{{SHA}}"
+      >
         <h1>{{TITLE}}</h1>
         <div class="meta">
           {{PR_REF}} · {{LINK_MODE}} · {{BASE}} ← {{HEAD}} · reviewed at {{SHA}}
@@ -2882,6 +2889,8 @@
         }
 
         /* Theme: dark by default; the toggle switches to light and back, and the choice persists. */
+        document.getElementById("toolversion").textContent =
+          "PR guide " + document.documentElement.dataset.prgVersion;
         var tb = document.getElementById("theme");
         tb.textContent = isDark() ? "Light mode" : "Dark mode";
         tb.onclick = function () {

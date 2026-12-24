@@ -114,6 +114,8 @@ def slots(title: str, diff: str, sha: str) -> dict[str, str]:
     file = f'<a class="file" href="{EDITOR}/card.repository.ts:1">src/card.repository.ts</a>'
     return {
         "TITLE": escape(title),
+        "REPO": "acme/api",
+        "PR_NUMBER": "3318",
         "PR_REF": '<a href="https://github.com/acme/api/pull/3318">#3318</a>',
         "LINK_MODE": "links open in Cursor",
         "BASE": "main",

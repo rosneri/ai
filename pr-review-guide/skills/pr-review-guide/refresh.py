@@ -279,7 +279,7 @@ def refresh_file(path: Path, template: str, digest: str, dry_run: bool) -> str:
         return "would"
     announce(first_copy([path]))
     keep(path)
-    write_whole(path, new)
+    write_whole(path, new, same_age=True)
     return "wrote"
 
 

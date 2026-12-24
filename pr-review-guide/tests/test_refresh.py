@@ -1,3 +1,4 @@
+import os
 import re
 import unittest
 from pathlib import Path
@@ -44,6 +45,12 @@ class Refresh(ToolCase):
         path.write_bytes(before.encode("utf-8"))
         self.assertEqual(self.run_tool("refresh.py", path).returncode, 0)
         self.assertEqual(main_of(path.read_bytes().decode("utf-8")), main_of(before))
+
+    def test_the_date_of_the_guide_stays(self) -> None:
+        path = self.page("guide-api-1.html", old_design(guide()))
+        os.utime(path, (1_000_000_000, 1_000_000_000))
+        self.run_tool("refresh.py", path)
+        self.assertEqual(path.stat().st_mtime, 1_000_000_000)
 
     def test_a_second_refresh_changes_nothing(self) -> None:
         path = self.page("guide-api-1.html", old_design(guide()))

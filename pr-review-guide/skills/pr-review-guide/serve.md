@@ -18,7 +18,8 @@ use `?format=md`. If the catalog is down, start it first.
 The catalog lists guides from `~/pr-review-guides/` and
 `~/Developer/tickets/*/reviews/`, newest first. Reviews that belong to the
 same ticket are listed under that one item. Older copies of the same
-review sit under that review, newest first, collapsed until opened.
+review sit under that review, newest first, collapsed until opened. When one PR has
+several guides, also in different folders, the newest is marked as the current one.
 Search matches title, ticket, file name, and the guide header. A new HTML
 file in those folders appears without a restart.
 

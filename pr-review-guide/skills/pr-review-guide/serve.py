@@ -27,6 +27,7 @@ import signal
 import subprocess
 import sys
 import time
+from collections import Counter
 from html.parser import HTMLParser
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
@@ -35,6 +36,7 @@ from xml.parsers.expat import ExpatError
 
 import running
 from guides import SKILL, default_roots, html_files, looks_like_guide, state_dir, tool_version, write_whole
+from identity import identity_of, plain
 
 DEFAULT_PORT = 8765
 OLD_ADDED = Path("/tmp/prg-serve-roots.json")
@@ -44,7 +46,6 @@ USED_PATH = "/__prg_used"
 DISCONNECT = (ConnectionResetError, BrokenPipeError, ConnectionAbortedError)
 TITLE_RE = re.compile(r"<h1[^>]*>(.*?)</h1>", re.S | re.I)
 META_RE = re.compile(r'<div class="meta">(.*?)</div>', re.S | re.I)
-TAG_RE = re.compile(r"<[^>]+>")
 
 
 def with_home(body: str) -> str:
@@ -120,11 +121,6 @@ def open_in_workspace(link: str) -> bool:
         return False
 
 
-def plain(fragment: str) -> str:
-    text = TAG_RE.sub("", fragment)
-    return html.unescape(re.sub(r"\s+", " ", text)).strip()
-
-
 def guide_id(path: Path) -> str:
     return hashlib.sha256(str(path.resolve()).encode()).hexdigest()[:16]
 
@@ -154,14 +150,14 @@ def add(path: Path) -> None:
     write_whole(state_dir() / "added.json", json.dumps([str(p) for p in [*known, path]], indent=2))
 
 
-_looks: dict[Path, tuple[tuple[int, int], bool]] = {}
+_looks: dict[Path, tuple[tuple[int, int, int], bool]] = {}
 
 
 def is_guide(path: Path) -> bool:
     """Whether a page is a review guide. Read again only when the file changes."""
     try:
         stat = path.stat()
-        key = (stat.st_mtime_ns, stat.st_size)
+        key = (stat.st_mtime_ns, stat.st_ctime_ns, stat.st_size)
         if _looks.get(path, (None, False))[0] != key:
             _looks[path] = (key, looks_like_guide(path.read_text(encoding="utf-8", errors="replace")))
     except OSError:
@@ -223,7 +219,8 @@ def describe(path: Path) -> dict:
     ticket = ticket_of(path)
     mtime = int(stat.st_mtime * 1000) if stat else 0
     ident = guide_id(path)
-    search = " ".join([title, where, ticket, path.name, str(path), meta]).lower()
+    identity = identity_of(text)
+    search = " ".join([title, where, ticket, path.name, str(path), meta, identity.key]).lower()
     return {
         "id": ident,
         "title": title or path.stem,
@@ -231,7 +228,10 @@ def describe(path: Path) -> dict:
         "path": str(path),
         "where": where,
         "ticket": ticket,
-        "review": review_of(path),
+        "review": identity.key or review_of(path),
+        "repo": identity.repo,
+        "pull": identity.pull,
+        "commit": identity.head[:7],
         "meta": meta,
         "mtime": mtime,
         "url": f"/g/{ident}",
@@ -242,6 +242,13 @@ def describe(path: Path) -> dict:
 def catalog() -> list[dict]:
     rows = [describe(path) for path in review_files()]
     rows.sort(key=lambda row: (-row["mtime"], row["title"].lower(), row["file"]))
+    # Two guides of one pull request can sit in different folders. The newest is the current one.
+    copies = Counter(row["review"] for row in rows if row["pull"])
+    seen: set[str] = set()
+    for row in rows:
+        several = copies[row["review"]] > 1
+        row["state"] = "" if not several else "older" if row["review"] in seen else "current"
+        seen.add(row["review"])
     return rows
 
 
@@ -633,7 +640,7 @@ def stamp(paths: list[Path]) -> str:
     for path in paths:
         try:
             stat = path.stat()
-            seen.append(f"{path}\0{stat.st_mtime_ns}\0{stat.st_size}")
+            seen.append(f"{path}\0{stat.st_mtime_ns}\0{stat.st_ctime_ns}\0{stat.st_size}")
         except OSError:
             seen.append(str(path))
     return hashlib.sha256("\n".join(seen).encode("utf-8", "surrogateescape")).hexdigest()[:16]
@@ -757,7 +764,7 @@ class GuideHandler(BaseHTTPRequestHandler):
             return
         if path == "/api/reviews":
             rows = catalog()
-            self._json({"reviews": rows, "groups": grouped_catalog(rows)})
+            self._json({"version": tool_version(), "reviews": rows, "groups": grouped_catalog(rows)})
             return
         if path.startswith("/g/"):
             self.server.used()

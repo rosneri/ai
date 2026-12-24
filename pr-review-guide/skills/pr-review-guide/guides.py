@@ -57,15 +57,21 @@ def read_whole(path: Path) -> str:
         return f.read()
 
 
-def write_whole(path: Path, text: str) -> None:
-    """Write next to the file, then swap it in. A reader never sees half a file."""
+def write_whole(path: Path, text: str, same_age: bool = False) -> None:
+    """Write next to the file, then swap it in. A reader never sees half a file.
+
+    same_age keeps the file's date, so a new design does not move a guide up in the list.
+    """
     target = path.resolve()
-    mode = target.stat().st_mode & 0o777 if target.exists() else 0o600
+    before = target.stat() if target.exists() else None
+    mode = before.st_mode & 0o777 if before else 0o600
     fd, name = tempfile.mkstemp(dir=target.parent, prefix=f".{target.name}.")
     try:
         with os.fdopen(fd, "w", encoding="utf-8", newline="") as f:
             f.write(text)
         os.chmod(name, mode)
+        if before and same_age:
+            os.utime(name, ns=(before.st_atime_ns, before.st_mtime_ns))
         os.replace(name, target)
     except BaseException:
         Path(name).unlink(missing_ok=True)

@@ -206,6 +206,7 @@
         <span id="count"></span>
       </div>
       <div id="list"></div>
+      <p class="meta" id="version"></p>
     </main>
     <script>
       var reviews = [];
@@ -292,6 +293,10 @@
           escapeHtml(item.title) +
           "</a>" +
           '<div class="meta">' +
+          (item.state === "current" ? "<b>Current guide of this PR</b> · " : "") +
+          (item.state === "older" ? "Older guide of this PR · " : "") +
+          (item.repo ? escapeHtml(item.repo) + (item.pull ? " #" + item.pull : "") + " · " : "") +
+          (item.commit ? "at " + escapeHtml(item.commit) + " · " : "") +
           escapeHtml(item.where) +
           " · " +
           escapeHtml(item.file) +
@@ -424,6 +429,7 @@
           })
           .then(function (data) {
             reviews = data.reviews || [];
+            document.getElementById("version").textContent = "PR guide " + data.version;
             render();
           });
       }
