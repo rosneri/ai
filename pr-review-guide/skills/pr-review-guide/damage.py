@@ -31,9 +31,9 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from urllib.parse import quote, unquote
 
-from guides import default_roots, read_whole, write_whole
+from guides import default_roots, read_whole, review_in, write_whole
 from identity import Identity, identity_of, plain
-from refresh import RefreshError, collect, extract_main, upgrade_main
+from refresh import collect, upgrade_main
 from versions import announce, first_copy, keep, saved
 
 ESCAPES = {"a": "\a", "b": "\b", "f": "\f", "n": "\n", "r": "\r", "t": "\t", "v": "\v", "\\": "\\"}
@@ -209,7 +209,7 @@ def unknown_lines(text: str, source: list[str], diff: bool) -> list[str]:
     out = []
     for line in text.splitlines():
         body = body_of(line, diff)
-        if not body or body in known or line.startswith(("@@", "\\ No newline")) or CUT.match(body):
+        if not body or body in known or "[hidden: " in line or line.startswith(("@@", "\\ No newline")) or CUT.match(body):
             continue
         whole = [other for other in source if len(body) > 3 and body in other]
         # A shortened line is fine, unless the part that is missing could be damage.
@@ -222,8 +222,8 @@ def from_saved(path: Path, main: str) -> str:
     """The review before the damage, when a saved version proves it."""
     for version in reversed(saved(path)):
         try:
-            before = extract_main(read_whole(version))
-        except (OSError, UnicodeError, RefreshError):
+            before = review_in(read_whole(version))
+        except (OSError, UnicodeError):
             continue
         if not before:
             continue
@@ -236,8 +236,8 @@ def from_saved(path: Path, main: str) -> str:
 def check(path: Path) -> Report:
     try:
         page = read_whole(path)
-        main = extract_main(page)
-    except (OSError, UnicodeError, RefreshError) as err:
+        main = review_in(page)
+    except (OSError, UnicodeError) as err:
         return Report(path, "cannot tell", [str(err)])
     if not main or not re.search(r"<details\b", main):
         return Report(path, "", ["not a review guide"])

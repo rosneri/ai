@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import json
 import os
+import re
 import tempfile
 from pathlib import Path
 
@@ -49,6 +50,18 @@ def html_files(folder: Path) -> list[Path]:
 
 def looks_like_guide(html: str) -> bool:
     return "<main" in html and ("Review guide" in html or 'id="tldr"' in html or "<details" in html)
+
+
+def review_in(page: str) -> str:
+    """The review: everything in <main>, the tag included. Empty when there is none.
+
+    It starts at the first <main> after the page's own title and sidebar, and ends at the last
+    </main>. Any other <main> tag is text from the pull request.
+    """
+    start = max(page.find("</title>"), 0)
+    start = max(page.find("</aside>", start), start)
+    match = re.compile(r"<main\b[^>]*>.*</main\s*>", re.S | re.I).search(page, start)
+    return match.group(0) if match else ""
 
 
 def read_whole(path: Path) -> str:

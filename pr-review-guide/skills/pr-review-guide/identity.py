@@ -5,6 +5,8 @@ import html
 import re
 from dataclasses import dataclass
 
+from guides import review_in
+
 NAME = r"[A-Za-z0-9][A-Za-z0-9-]*/[A-Za-z0-9._-]+"
 PULL_LINK = re.compile(rf'href="https://github\.com/({NAME})/pull/(\d+)[^"]*"')
 PULL_TEXT = re.compile(rf"^({NAME})\s*(?:PR\s*#?|#)\s*(\d+)\b")
@@ -36,7 +38,8 @@ def plain(fragment: str) -> str:
 
 def identity_of(page: str) -> Identity:
     """From the guide's own record, or from the header of a guide written before 0.3.0."""
-    tag = re.search(r"<main\b[^>]*>", page)
+    page = review_in(page) or page
+    tag = re.match(r"<main\b[^>]*>", page)
     if tag and "data-repo=" in tag.group(0):
         record = {name: html.unescape(value) for name, value in re.findall(r'data-([a-z]+)="([^"]*)"', tag.group(0))}
         if re.fullmatch(NAME, record.get("repo", "")):

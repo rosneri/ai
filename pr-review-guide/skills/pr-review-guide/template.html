@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="en" data-prg-chrome="" data-prg-version="0.3.0">
+<html lang="en" data-prg-chrome="" data-prg-version="0.4.0">
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
@@ -640,6 +640,12 @@
       .process {
         border-left: 4px solid var(--med);
       }
+      .guard {
+        margin: 12px 0;
+        padding: 10px 14px;
+        border: 1px solid var(--med);
+        border-radius: 8px;
+      }
       .chip {
         display: inline-block;
         font-size: 11px;
@@ -1112,7 +1118,7 @@
             Split diffs
           </button>
           <button id="fold" title="Expand or collapse all sections">Fold all</button>
-          <button onclick="print()" title="Print or save as PDF">Print</button>
+          <button id="print" title="Print or save as PDF">Print</button>
           <button id="focusbtn" title="Go through the guide section by section, item by item">
             Focus mode
           </button>
@@ -1203,7 +1209,7 @@
                    (lines start with "+", "-" or " ", plus the "@@" line; "diff --git/---/+++" headers
                    optional) in <pre class="snip"><code data-lang="diff" data-file="PATH"> (data-file is required: its
                    extension picks the highlighting language); unchanged code is plain.
-                   The page shows diffs with diff2html (CDN), unified or split, with toggles; offline it shows
+                   The page shows diffs with diff2html, unified or split, with toggles; offline it shows
                    the plain hunk. Copy buttons and syntax colors are added automatically.
           Diagram: <pre class="mermaid">SRC</pre>   (no visible source disclosure; the pre is the source and is shown as plain text only if rendering fails)<p class="note">note</p>
                    Unaffected: <p class="na">Not affected by this PR.</p>
@@ -2417,7 +2423,7 @@
           return out + esc(line.slice(last));
         }
         /* Diffs are real git diff hunks. Fallback (offline): the plain unified hunk below. With
-           diff2html loaded from the CDN, each diff snippet can be shown unified or split. */
+           diff2html loaded, each diff snippet can be shown unified or split. */
         var diffs = [];
         function isHdr(l) {
           return /^(diff --git|index |--- |\+\+\+ |new file|deleted file|similarity|rename )/.test(
@@ -2551,7 +2557,17 @@
           });
         });
 
-        /* Real highlight.js (CDN) for non-diff snippets; the tiny built-in highlighter is the fallback. */
+        /* Libraries come with the tool: the list serves them, and a guide on disk has them next to it.
+           Nothing is loaded from the internet. Without them the page shows plain code and diagram sources. */
+        function library(name, done, failed) {
+          var sc = document.createElement("script");
+          sc.src = (document.documentElement.dataset.prgLib || ".prg-lib/") + name;
+          sc.onload = done;
+          sc.onerror = failed || null;
+          document.head.appendChild(sc);
+        }
+
+        /* highlight.js for non-diff snippets; the tiny built-in highlighter is the fallback. */
         function hljsSnippets() {
           [].forEach.call(document.querySelectorAll("pre.snip code"), function (code) {
             var lang = code.dataset.lang;
@@ -2565,14 +2581,17 @@
         [].forEach.call(document.querySelectorAll("pre.snip code"), function (code) {
           code.dataset.raw = code.dataset.raw || code.textContent;
         });
-        var hs = document.createElement("script");
-        hs.src = "https://cdn.jsdelivr.net/npm/@highlightjs/cdn-assets@11/highlight.min.js";
-        hs.onload = hljsSnippets;
-        document.head.appendChild(hs);
+        library(
+          "highlight-11.13.0.min.js",
+          function () {
+            hljsSnippets();
+            loadDiffs();
+          },
+          loadDiffs,
+        );
 
         /* Unified / split toggle: one global choice (remembered, default unified) plus one per snippet. */
-        var D2H = "https://cdn.jsdelivr.net/npm/diff2html@3/bundles/",
-          d2hReady = false,
+        var d2hReady = false,
           gview = localStorage.getItem("prg-diff") === "split" ? "split" : "unified",
           gb = document.getElementById("diffview");
         function viewOf(d) {
@@ -2582,13 +2601,18 @@
           if (!d2hReady) return;
           var v = viewOf(d);
           d.host.innerHTML = "";
-          new window.Diff2HtmlUI(d.host, d.patch, {
-            drawFileList: false,
-            outputFormat: v === "split" ? "side-by-side" : "line-by-line",
-            matching: "lines",
-            highlight: true,
-            colorScheme: isDark() ? "dark" : "light",
-          }).draw();
+          new window.Diff2HtmlUI(
+            d.host,
+            d.patch,
+            {
+              drawFileList: false,
+              outputFormat: v === "split" ? "side-by-side" : "line-by-line",
+              matching: "lines",
+              highlight: !!window.hljs,
+              colorScheme: isDark() ? "dark" : "light",
+            },
+            window.hljs,
+          ).draw();
           d.host.hidden = false;
           d.pre.hidden = true;
           d.tb.textContent = v === "split" ? "Unified" : "Split";
@@ -2616,25 +2640,19 @@
           d.wrap.appendChild(tb);
           d.tb = tb;
         });
-        if (diffs.length) {
-          var css = document.createElement("link");
-          css.rel = "stylesheet";
-          css.href = D2H.replace("bundles/", "bundles/css/") + "diff2html.min.css";
-          document.head.appendChild(css);
-          var sc = document.createElement("script");
-          sc.src = D2H + "js/diff2html-ui.min.js";
-          sc.onload = function () {
+        function loadDiffs() {
+          if (!diffs.length) return;
+          library("diff2html-3.8.24.min.js", function () {
             d2hReady = true;
             gb.hidden = false;
             diffs.forEach(function (d) {
               d.tb.hidden = false;
             });
             drawAllDiffs();
-          };
-          document.head.appendChild(sc);
+          });
         }
 
-        /* Mermaid: loads from a CDN once; without network the source <details> remains. Theme follows dark mode. */
+        /* Mermaid. The theme follows dark mode. */
         var diagrams = [].slice.call(document.querySelectorAll("pre.mermaid"));
         var sources = diagrams.map(function (el) {
           return el.textContent;
@@ -2875,9 +2893,10 @@
         });
         if (sources.length) {
           /* Source stays hidden until a diagram renders. A failed diagram shows its source. */
-          import("https://cdn.jsdelivr.net/npm/mermaid@11/dist/mermaid.esm.min.mjs").then(
-            function (m) {
-              mm = m.default;
+          library(
+            "mermaid-11.17.2.min.js",
+            function () {
+              mm = window.mermaid;
               draw();
             },
             function () {
@@ -2891,6 +2910,9 @@
         /* Theme: dark by default; the toggle switches to light and back, and the choice persists. */
         document.getElementById("toolversion").textContent =
           "PR guide " + document.documentElement.dataset.prgVersion;
+        document.getElementById("print").onclick = function () {
+          print();
+        };
         var tb = document.getElementById("theme");
         tb.textContent = isDark() ? "Light mode" : "Dark mode";
         tb.onclick = function () {

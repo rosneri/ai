@@ -16,6 +16,9 @@ python3 refresh.py PATH
 
 - Keeps `<title>` and `<main>`.
 - Replaces head, sidebar, and scripts from [template.html](template.html).
+- Shows page code that came in from the pull request as text, and hides likely passwords and keys.
+  Prints what it found. This is the only change to the review itself.
+- Puts the libraries for diagrams and diffs in `.prg-lib/` next to the guide.
 - Adds `class="sec"` on known sections, the Not affected group, and an empty
   Suggestions slot when those are missing.
 - Adds the Human / Detailed shell. If the guide has no Lesson or Story steps,

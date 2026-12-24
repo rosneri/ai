@@ -1,0 +1,73 @@
+"""Build a guide page: the current design around a review, with only this tool's own scripts allowed."""
+from __future__ import annotations
+
+import base64
+import hashlib
+import re
+import shutil
+from pathlib import Path
+
+from guides import SKILL, TEMPLATE
+
+VENDOR = SKILL / "vendor"
+# Next to a guide opened from disk. The list serves them from LIBRARY_URL.
+LIBRARY_FOLDER = ".prg-lib"
+LIBRARY_URL = "/__prg_lib/"
+SCRIPT = re.compile(r"<script>(.*?)</script>", re.S)
+
+
+def policy(scripts: str, connect: str = "'none'") -> str:
+    """What the browser lets the page do. The page can send nothing out and loads nothing from outside."""
+    return (
+        "default-src 'none'; "
+        f"script-src {scripts} 'strict-dynamic'; "
+        "style-src 'unsafe-inline'; img-src data:; font-src data:; "
+        f"connect-src {connect}; base-uri 'none'; form-action 'none'"
+    )
+
+
+def swap(pattern: str, new: str, text: str) -> str:
+    """Replace the first match with `new` as it is. A plain re.sub reads backslashes in `new`."""
+    return re.sub(pattern, lambda _match: new, text, count=1, flags=re.S)
+
+
+def template() -> str:
+    """The template with the styles of the diff view in it."""
+    styles = "".join(f"<style>{file.read_text(encoding='utf-8')}</style>\n" for file in sorted(VENDOR.glob("*.css")))
+    text = TEMPLATE.read_text(encoding="utf-8")
+    return text.replace("</head>", styles + "  </head>", 1)
+
+
+def design(text: str) -> str:
+    """A short text that changes when the design changes."""
+    without_review = re.sub(r"<main\b.*</main>", "", text, flags=re.S)
+    return hashlib.sha256(without_review.encode()).hexdigest()[:12]
+
+
+def own_scripts(text: str) -> str:
+    """The hashes that let this tool's scripts run, and no others."""
+    return " ".join(
+        "'sha256-" + base64.b64encode(hashlib.sha256(script.encode()).digest()).decode() + "'"
+        for script in SCRIPT.findall(text)
+    )
+
+
+def build(main: str, title: str, text: str, library: str = f"{LIBRARY_FOLDER}/", policed: bool = True) -> str:
+    """The page. `text` comes from template(). With policed, the page carries its own rules."""
+    head = f'data-prg-chrome="{design(text)}" data-prg-lib="{library}"'
+    page = text.replace('data-prg-chrome=""', head, 1)
+    if policed:
+        rules = f'<meta http-equiv="Content-Security-Policy" content="{policy(own_scripts(text))}" />'
+        page = page.replace('<meta charset="utf-8" />', f'<meta charset="utf-8" />\n    {rules}', 1)
+    page = swap(r"<main\b[^>]*>.*</main>", main, page)
+    return swap(r"<title>.*?</title>", title, page) if title else page
+
+
+def place_libraries(folder: Path) -> None:
+    """Put the libraries next to the guides in a folder, for guides opened from disk."""
+    target = folder / LIBRARY_FOLDER
+    for file in VENDOR.glob("*.js"):
+        copy = target / file.name
+        if not copy.exists() or copy.stat().st_size != file.stat().st_size:
+            target.mkdir(exist_ok=True)
+            shutil.copyfile(file, copy)

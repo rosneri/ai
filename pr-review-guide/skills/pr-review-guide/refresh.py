@@ -2,6 +2,9 @@
 """Restamp existing PR review HTML files with the current template chrome.
 
 Keeps <title> and <main>. Replaces head, sidebar, and scripts from template.html.
+Also finishes a guide that was just written from the template.
+Page code that came in from the pull request is shown as text, and likely
+passwords and keys are hidden. The output says so.
 Also applies small content migrations that the current template expects:
 section classes, the Not affected group, the Suggestions slot, Go to cells
 without diffs, a Human-mode shell when the guide has no Lesson or Story yet,
@@ -21,12 +24,13 @@ one guide failed.
 from __future__ import annotations
 
 import argparse
-import hashlib
 import re
 import sys
 from pathlib import Path
 
-from guides import TEMPLATE, default_roots, html_files, looks_like_guide, read_whole, write_whole
+from guides import default_roots, html_files, looks_like_guide, read_whole, review_in, write_whole
+from page import build, place_libraries, template
+from protect import hide_secrets, protect
 from versions import announce, first_copy, keep
 
 SECTION_IDS = {
@@ -84,38 +88,13 @@ HUMAN_BLOCK = """        <div class="modes" id="modes">
 """
 
 
-def chrome_hash(template: str) -> str:
-    head = re.search(r"<head>.*?</head>", template, re.S)
-    aside = re.search(r"<aside>.*?</aside>", template, re.S)
-    scripts = re.findall(r"<script>.*?</script>", template, re.S)
-    blob = (head.group(0) if head else "") + (aside.group(0) if aside else "") + "".join(scripts)
-    return hashlib.sha256(blob.encode()).hexdigest()[:12]
-
-
 class RefreshError(Exception):
     """The guide cannot be refreshed without a risk to its content."""
-
-
-def extract_main(html: str) -> str | None:
-    """The guide's <main>. More than one <main> tag means unescaped code: refuse, do not cut."""
-    opens = re.findall(r"<main\b[^>]*>", html, re.I)
-    closes = re.findall(r"</main\s*>", html, re.I)
-    if not opens or not closes:
-        return None
-    if len(opens) > 1 or len(closes) > 1:
-        raise RefreshError("the review holds an unescaped <main> or </main> tag")
-    m = re.search(r"<main\b[^>]*>.*</main\s*>", html, re.S | re.I)
-    return m.group(0) if m else None
 
 
 def code_blocks(html: str) -> list[str]:
     """Every code block and diagram source, byte for byte."""
     return re.findall(r"<pre\b[^>]*>.*?</pre>", html, re.S | re.I)
-
-
-def swap(pattern: str, new: str, text: str) -> str:
-    """Replace the first match with `new` as it is. A plain re.sub reads backslashes in `new`."""
-    return re.sub(pattern, lambda _match: new, text, count=1, flags=re.S)
 
 
 def extract_title(html: str) -> str | None:
@@ -234,24 +213,28 @@ def upgrade_main(main: str) -> str:
     return inner
 
 
-def restamp(html: str, template: str, digest: str) -> str | None:
+def restamp(html: str, text: str, library: str | None = None) -> tuple[str, list[str]] | None:
+    """The guide in the current design, and what was found in it. None when it is not a filled guide.
+
+    With library, the page is for the list, which adds the rules for the browser itself.
+    """
     if not looks_like_guide(html):
         return None
-    main = extract_main(html)
-    title = extract_title(html)
+    main = review_in(html)
     if not main or "<details" not in main:
         return None
-    out = template
-    if title:
-        out = swap(r"<title>.*?</title>", title, out)
-    out = out.replace('data-prg-chrome=""', f'data-prg-chrome="{digest}"', 1)
-    new_main = upgrade_main(main)
+    safe, found = protect(main)
+    new_main = upgrade_main(safe)
     # Filled guides still keep the template comment, which names {{SLOTS}}.
     if re.search(r"<h1>\s*\{\{", new_main):
         return None
-    out = swap(r"<main\b[^>]*>.*?</main>", new_main, out)
-    verify(main, new_main, out)
-    return out
+    title = hide_secrets(extract_title(html) or "")[0]
+    if library:
+        out = build(new_main, title, text, library, policed=False)
+    else:
+        out = build(new_main, title, text)
+    verify(safe, new_main, out)
+    return out, found
 
 
 def verify(old_main: str, new_main: str, out: str) -> None:
@@ -265,22 +248,26 @@ def verify(old_main: str, new_main: str, out: str) -> None:
         raise RefreshError("the refresh would drop a section")
 
 
-def refresh_file(path: Path, template: str, digest: str, dry_run: bool) -> str:
-    """Refresh one guide and say what happened: skip, ok, would or wrote."""
+def refresh_file(path: Path, text: str, dry_run: bool) -> tuple[str, list[str]]:
+    """Refresh one guide. Says what happened (skip, ok, would or wrote) and what was found in it."""
     if path.suffix != ".html":
-        return "skip"
+        return "skip", []
     html = read_whole(path)
-    new = restamp(html, template, digest)
+    new = restamp(html, text)
     if new is None:
-        return "skip"
-    if new == html:
-        return "ok"
+        return "skip", []
+    page, found = new
+    if page == html:
+        return "ok", found
     if dry_run:
-        return "would"
-    announce(first_copy([path]))
-    keep(path)
-    write_whole(path, new, same_age=True)
-    return "wrote"
+        return "would", found
+    # A page without a design mark was just written from the template. It has no version to keep.
+    if 'data-prg-chrome=""' not in html:
+        announce(first_copy([path]))
+        keep(path)
+    write_whole(path, page, same_age=True)
+    place_libraries(path.resolve().parent)
+    return "wrote", found
 
 
 def collect(paths: list[Path]) -> list[Path]:
@@ -298,8 +285,7 @@ def main() -> int:
     ap.add_argument("--dry-run", action="store_true")
     args = ap.parse_args()
 
-    template = TEMPLATE.read_text(encoding="utf-8")
-    digest = chrome_hash(template)
+    text = template()
     missing = [p for p in args.paths if not p.exists()]
     for path in missing:
         print(f"fail  {path} (no such file or folder)", file=sys.stderr)
@@ -312,7 +298,7 @@ def main() -> int:
     failed = len(missing)
     for path in files:
         try:
-            result = refresh_file(path, template, digest, args.dry_run)
+            result, found = refresh_file(path, text, args.dry_run)
         except (OSError, UnicodeError, RefreshError) as err:
             print(f"fail  {path} (left as it is: {err})", file=sys.stderr)
             failed += 1
@@ -320,6 +306,8 @@ def main() -> int:
         counts[result] += 1
         note = " (not a filled review guide)" if result == "skip" else ""
         print(f"{result:<5} {path}{note}")
+        for line in found:
+            print(f"      {re.sub('<[^>]+>', '', line)}")
     changed = f"{counts['would']} to update" if args.dry_run else f"{counts['wrote']} updated"
     print(f"{changed}, {counts['ok']} already current, {counts['skip']} skipped, {failed} failed")
     return 1 if failed else 0

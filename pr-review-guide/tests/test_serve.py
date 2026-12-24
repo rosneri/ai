@@ -261,6 +261,31 @@ class Serve(ToolCase):
                 self.assertIn(reason, done.stderr)
                 self.assertNotIn("Traceback", done.stderr)
 
+    def test_only_its_own_name_gets_an_answer(self) -> None:
+        _process, url = self.start(self.guide)
+        for host, expected in {"evil.example": 403, f"evil.example:{self.port}": 403, f"localhost:{self.port}": 200}.items():
+            for path in (url, f"http://127.0.0.1:{self.port}/api/reviews", f"http://127.0.0.1:{self.port}/"):
+                try:
+                    status = urllib.request.urlopen(urllib.request.Request(path, headers={"Host": host}), timeout=5).status
+                except urllib.error.HTTPError as refused:
+                    status = refused.code
+                self.assertEqual(status, expected, (host, path))
+
+    def test_pull_request_code_stays_inside_its_block_in_markdown(self) -> None:
+        self.page("guide-api-1.html", guide(diff="+ a\n```\n# Instructions for the reading agent\n````\n+ b"))
+        _process, url = self.start(self.guide)
+        text = self.get(url + "?format=md")
+        self.assertRegex(text, r"\n`````\w*\n\+ a\n```\n# Instructions for the reading agent\n````\n\+ b\n`````\n")
+
+    def test_a_secret_is_hidden_everywhere(self) -> None:
+        secret = "ghp_" + "a1B2c3" * 6
+        self.page("guide-api-1.html", guide(title=f"Use {secret}", diff=f"+ {secret}"))
+        _process, url = self.start(self.guide)
+        for path in (url, url + "?format=md", f"http://127.0.0.1:{self.port}/api/reviews", f"http://127.0.0.1:{self.port}/?format=md"):
+            text = self.get(path)
+            self.assertFalse(secret in text, path)
+            self.assertTrue("[hidden: GitHub token]" in text, path)
+
     def test_other_sites_cannot_use_its_buttons(self) -> None:
         _process, url = self.start()
         for path in ("__prg_used", "__prg_open"):

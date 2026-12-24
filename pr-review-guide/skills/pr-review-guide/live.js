@@ -39,7 +39,7 @@
     bar.textContent = "";
     make("p", text, bar);
     if (command) make("code", command, bar);
-    make("button", label, bar).addEventListener("click", action);
+    if (label) make("button", label, bar).addEventListener("click", action);
     make("button", "Hide", bar).addEventListener("click", function () {
       bar.hidden = true;
     });
@@ -147,14 +147,18 @@
       const href = link.getAttribute("href") || link.getAttribute("xlink:href") || "";
       if (/^(cursor|vscode|vscode-insiders|windsurf):\/\/file\//.test(href)) {
         ev.preventDefault();
-        fetch("/__prg_open", { method: "POST", headers: { "X-PRG-Open": "1" }, body: href }).then(
-          function (res) {
-            if (!res.ok) location.href = href;
-          },
-          function () {
-            location.href = href;
-          },
-        );
+        fetch("/__prg_open?guide=" + data.guide, {
+          method: "POST",
+          headers: { "X-PRG-Open": "1" },
+          body: href,
+        })
+          .then(function (res) {
+            return res.json();
+          })
+          .then(function (result) {
+            if (result.answer === "follow") location.href = href;
+            else if (result.answer === "refused") say(result.reason);
+          }, showStopped);
       } else if (stopped && href[0] !== "#") {
         const target = new URL(href, location.href);
         if (target.origin === location.origin && target.pathname !== location.pathname) {
@@ -170,5 +174,6 @@
   document.addEventListener("visibilitychange", function () {
     if (!document.hidden) check();
   });
+  if (data.message) say(data.message);
   setTimeout(loop, 1000);
 })();

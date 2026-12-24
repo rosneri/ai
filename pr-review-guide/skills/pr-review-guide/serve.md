@@ -1,6 +1,6 @@
 # Preview server
 
-The guide needs HTTP. A `file://` preview may not run scripts or load Mermaid.
+Open guides from the list. A guide opened straight from disk works too, without the list's extras.
 
 One catalog server serves every local review. After the HTML is written:
 
@@ -47,9 +47,15 @@ The page has copy buttons for two prompts. The user replaces `WHAT` before pasti
   that starts the catalog again.
 - Serves only localhost.
 - A click on an editor link opens the file in its ticket workspace window. The workspace is the
-  nearest parent folder that holds `<folder>/<folder>.code-workspace`. The server runs the CLI of
+  nearest parent folder that holds `<folder>/<folder>.code-workspace`. A workspace file inside a clone
+  is never used, because it can come from the pull request. The server runs the CLI of
   the app that owns the link scheme, so the reader does not need `cursor` or `code` on `PATH`.
-  Without a workspace or a CLI, the browser follows the link as before.
+  Without a workspace or a CLI, the browser follows the link as before. A link to a file outside the
+  user's copy of the guide's repository stays closed, and the page says so.
+- Shows every guide in the current design, whatever version wrote it. The file does not change.
+- Page code that came in from a pull request is shown as text. The browser is told to run only this
+  tool's scripts, to load nothing from the internet and to send nothing out. Other websites can
+  neither read nor frame the pages. No test proves this for every case.
 
 Run it in the background. Reply with the printed URL.
 Stop it earlier only if the user asks.

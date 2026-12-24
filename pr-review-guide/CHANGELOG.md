@@ -1,5 +1,22 @@
 # Changes
 
+## 0.4.0
+
+- **A pull request gets no control through its guide.** Page code from a pull request is shown as text
+  and never runs. The page loads nothing from the internet and sends nothing out. This holds for every
+  guide you open from the list, and for new and refreshed guides opened from disk.
+- **Guides work without internet.** The libraries for diagrams and diffs come with the tool. For guides
+  opened from disk they are in a `.prg-lib` folder next to the guide.
+- **File links open only in your own workspace,** never in one that came with the pull request, and only
+  files in your copy of the guide's repository.
+- **Likely passwords and keys are replaced by a "hidden" mark,** and the guide says that the pull request
+  contains one.
+- **Orders to an AI in a pull request are reported,** not followed.
+- **Other websites cannot read your guides** from the list.
+- **Guides opened from the list always have the current design.** Their files do not change.
+
+This is tested with hostile pull requests in a real browser. No test proves it for every case.
+
 ## 0.3.0
 
 - **A check for damaged guides.** Ask Claude to "check my review guides for damage", or run

@@ -8,14 +8,14 @@ import sample
 from case import ToolCase
 
 from damage import damaged  # noqa: E402  (sample puts the skill on the path)
-from refresh import extract_main  # noqa: E402
+from guides import review_in  # noqa: E402
 
 BEFORE = ["const a = 1;", 'log("start\\n");', "const last = true;"]
 AFTER = ["const a = 2;", 'log("one\\ttwo\\\\n");', 'if (/^\\d+$/.test(a)) log("x\\\\y");', "const last = true;"]
 
 
 def refreshed_by_the_first_version(page: str) -> str:
-    main = extract_main(page)
+    main = review_in(page)
     return page.replace(main, damaged(main))
 
 

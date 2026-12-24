@@ -1,7 +1,8 @@
 {
   "private": true,
   "scripts": {
-    "test": "node --test"
+    "test": "node --test",
+    "vendor": "node vendor.cjs --check"
   },
   "devDependencies": {
     "@highlightjs/cdn-assets": "11.13.0",
