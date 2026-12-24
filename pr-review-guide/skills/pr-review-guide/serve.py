@@ -744,6 +744,7 @@ class GuideHandler(BaseHTTPRequestHandler):
             self._json(
                 {
                     "app": running.APP,
+                    "home": str(Path.home()),
                     "version": tool_version(),
                     "pid": os.getpid(),
                     "uid": os.getuid(),

@@ -71,6 +71,14 @@ class Serve(ToolCase):
         self.assertTrue("From another folder" in self.get(url))
         self.assertEqual(self.files_in_list(), ["guide-api-1.html", "mine.html"])
 
+    def test_a_list_with_another_home_is_left_alone(self) -> None:
+        first, _url = self.start()
+        os.environ["HOME"] = str(self.home / "other")
+        mine = self.page("mine.html", guide(title="Mine"), self.home / "other" / "pr-review-guides")
+        _second, url = self.start(mine)
+        self.assertTrue("Mine" in self.get(url))
+        self.assertIsNone(first.poll())
+
     def test_a_half_written_guide_waits(self) -> None:
         whole = self.guide.read_text(encoding="utf-8")
         _process, url = self.start(self.guide)

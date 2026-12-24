@@ -86,9 +86,18 @@ def ask(port: int, path: str) -> dict:
 
 
 def find(port: int) -> Running | None:
-    """This user's list on the port, from this version or an earlier one."""
+    """This user's list on the port, from this version or an earlier one.
+
+    A list that was started with another home folder shows other guides, so it is not this one.
+    """
     status = ask(port, STATUS_PATH)
-    if status.get("app") == APP and status.get("uid") == os.getuid() and isinstance(status.get("pid"), int):
+    home = str(Path.home())
+    if (
+        status.get("app") == APP
+        and status.get("uid") == os.getuid()
+        and status.get("home", home) == home
+        and isinstance(status.get("pid"), int)
+    ):
         return Running(port, status["pid"], str(status.get("version")), status.get("minutes"))
     # Before version 0.2.0 the list had no status address. All three signs must fit.
     old = read_state(OLD_STATE)
