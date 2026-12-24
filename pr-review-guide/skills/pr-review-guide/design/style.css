@@ -163,7 +163,7 @@ td .d2h-wrapper {
 #impact table th:nth-child(5) {
   min-width: 22ch;
 }
-@media (max-width: 1200px) {
+@media (max-width: 1400px) {
   #impact table {
     display: block;
     overflow-x: auto;
@@ -179,7 +179,7 @@ td li {
 td:last-child:has(.btn) {
   white-space: nowrap;
 }
-td code,
+td :not(pre) > code,
 th code {
   white-space: normal;
   overflow-wrap: normal;
