@@ -4,7 +4,7 @@ import unittest
 from pathlib import Path
 
 from case import ToolCase
-from sample import DIFF, guide
+from sample import DIFF, SKILL, guide
 
 from guides import review_in  # noqa: E402  (sample puts the skill on the path)
 
@@ -69,6 +69,52 @@ class Refresh(ToolCase):
         self.assertEqual(done.returncode, 1)
         self.assertIn("1 updated, 0 already current, 0 skipped, 1 failed", done.stdout)
         self.assertNotIn("earlier design", good.read_text(encoding="utf-8"))
+
+    def test_a_guide_from_the_first_version_is_saved(self) -> None:
+        # Version 0.1.0 wrote the same empty mark as a page that was just filled in.
+        before = guide().replace("</head>", "<style>/* earlier design */</style></head>", 1)
+        self.page("guide-api-1.html", before)
+        done = self.run_tool("refresh.py")
+        self.assertIn("One full copy", done.stderr)
+        self.assertEqual((self.guides / "guide-api-1.html.bak").read_text(encoding="utf-8"), before)
+
+    def test_a_new_guide_has_no_version_to_save(self) -> None:
+        self.page("guide-api-1.html", guide())
+        self.run_tool("refresh.py")
+        self.assertEqual(list(self.guides.glob("*.bak")), [])
+
+    def test_a_title_can_look_like_a_slot(self) -> None:
+        path = self.page("guide-api-1.html", guide(title="{{ user.name }} is not escaped"))
+        done = self.run_tool("refresh.py", path)
+        self.assertEqual(done.returncode, 0, done.stderr)
+        self.assertIn("Content-Security-Policy", path.read_text(encoding="utf-8"))
+
+    def test_a_named_page_that_stays_without_protection_is_a_failure(self) -> None:
+        template = (SKILL / "template.html").read_text(encoding="utf-8")
+        done = self.run_tool("refresh.py", self.page("guide-api-1.html", template))
+        self.assertEqual(done.returncode, 1)
+        self.assertIn("no protection", done.stderr)
+
+    def test_page_parts_in_the_text_take_nothing_away(self) -> None:
+        before = guide().replace("A transfer must reach one card.", "layout </aside><main> moved", 1)
+        path = self.page("guide-api-1.html", before)
+        self.assertEqual(self.run_tool("refresh.py", path).returncode, 0)
+        after = path.read_text(encoding="utf-8")
+        self.assertTrue("layout &lt;/aside>&lt;main> moved" in after)
+        self.assertTrue("<h1>Reissue cards" in after and 'id="lesson-1"' in after)
+
+    def test_strange_text_in_one_guide_does_not_stop_the_others(self) -> None:
+        self.page("a-bad.html", guide().replace("A transfer must reach one card.", "<!--" * 3000 + "-->", 1))
+        good = self.page("b-good.html", guide())
+        self.assertEqual(self.run_tool("refresh.py").returncode, 0)
+        self.assertTrue("Content-Security-Policy" in good.read_text(encoding="utf-8"))
+
+    def test_a_copied_guide_gets_its_libraries_back(self) -> None:
+        path = self.page("guide-api-1.html", guide())
+        self.run_tool("refresh.py", path)
+        copy = self.page("copy.html", path.read_text(encoding="utf-8"), self.home / "elsewhere")
+        self.assertIn("ok ", self.run_tool("refresh.py", copy).stdout)
+        self.assertTrue(list((copy.parent / ".prg-lib").glob("mermaid*.js")))
 
     def test_other_pages_and_saved_versions_are_left_alone(self) -> None:
         notes = self.page("notes.html", "<h1>Notes</h1>")

@@ -274,6 +274,46 @@ test("a typed question is not lost and each step can be undone", async () => {
   );
 });
 
+test("two tabs with one guide lose no question and no typed text", async () => {
+  const page = await open();
+  await ask(page, page.locator(".step:visible li").first(), "First");
+  const other = await lab.page(page.url());
+  await button(page, "Questions 1").click();
+  await button(page, "Edit").click();
+  const field = page.locator("#askpanel textarea");
+  await field.fill("First, but better");
+  await ask(other, other.locator(".step:visible li").nth(1), "Second");
+  await button(page, "Questions 2").waitFor();
+  assert.equal(await field.inputValue(), "First, but better");
+  await button(page, "Questions 2").click();
+  await button(page, "Questions 2").click();
+  assert.equal(await field.inputValue(), "First, but better");
+  await button(page, "Save").click();
+  assert.deepStrictEqual(
+    (await saved(page)).map((one) => one.question),
+    ["First, but better", "Second"],
+  );
+  await button(other, "Questions 2").click();
+  await other.locator("#askpanel").getByText("First, but better").waitFor();
+  await button(other, "Delete").first().click();
+  await button(page, "Questions 1").waitFor();
+});
+
+test("unfinished text stays with the text it is about", async () => {
+  const page = await open();
+  await page.locator(".step:visible li").first().selectText();
+  await page.keyboard.press("Alt+q");
+  await page.getByPlaceholder("Your question").fill("About the first line");
+  await page.keyboard.press("Escape");
+  await page.locator(".step:visible li").nth(1).selectText();
+  await page.keyboard.press("Alt+q");
+  await page.getByText("Add or cancel this question first").waitFor();
+  await page
+    .locator("#askpop blockquote", { hasText: "A transfer must reach one card." })
+    .waitFor();
+  assert.equal(await page.getByPlaceholder("Your question").inputValue(), "About the first line");
+});
+
 test("the box to ask stays inside the window", async () => {
   const page = await open();
   await toDetailed(page);
@@ -364,6 +404,14 @@ test("print shows everything, light, and leaves the page as it was", async () =>
   assert.ok(line.height < 25, `a line of code is one line on paper, not ${line.height}px`);
   await paper(false);
   assert.equal(await page.locator("#why .card").isVisible(), false);
+
+  await button(page, "Focus mode").click();
+  await paper(true);
+  assert.ok(
+    (await page.locator("main > details.sec:visible").count()) > 5,
+    "all of it in Focus mode",
+  );
+  await paper(false);
   assert.deepStrictEqual(page.errors, []);
 });
 

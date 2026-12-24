@@ -73,11 +73,18 @@ def guide_id(path: Path) -> str:
     return hashlib.sha256(str(path.resolve()).encode()).hexdigest()[:16]
 
 
+_opened: list[str] = []
+
+
 def added() -> list[Path]:
     """Guides and folders the user opened from outside the usual folders."""
-    file = state_dir() / "added.json"
     known: list[str] = []
-    for source in (file, OLD_ADDED):
+    sources = [OLD_ADDED]
+    try:
+        sources.insert(0, state_dir() / "added.json")
+    except OSError:
+        pass
+    for source in sources:
         try:
             if source.stat().st_uid != os.getuid():
                 continue
@@ -85,6 +92,7 @@ def added() -> list[Path]:
         except (OSError, ValueError):
             continue
         known += [item for item in data if isinstance(item, str)] if isinstance(data, list) else []
+    known += _opened
     return [path for path in map(Path, dict.fromkeys(known)) if path.is_absolute() and path.exists()]
 
 
@@ -95,7 +103,11 @@ def add(path: Path) -> None:
     folder = path if path.is_dir() else path.parent
     if path in known or folder in known or folder in {root.resolve() for root in default_roots()}:
         return
-    write_whole(state_dir() / "added.json", json.dumps([str(p) for p in [*known, path]], indent=2))
+    _opened.append(str(path))
+    try:
+        write_whole(state_dir() / "added.json", json.dumps([str(p) for p in [*known, path]], indent=2))
+    except OSError as err:
+        note(f"The list cannot remember this guide for the next time. {err.strerror}: {err.filename}")
 
 
 _looks: dict[Path, tuple[tuple[int, int, int], bool]] = {}
@@ -608,6 +620,8 @@ def shown_page(source: str, nonce: str) -> tuple[str, str, str]:
     if made:
         own += " " + own_scripts(template())
         page = made[0]
+    elif "</html>" not in source:
+        page, message = "<!doctype html>\n<title>Review guide</title>\n", "This guide is being written. It shows here when it is ready."
     else:
         page = source
         message = message or "This page is not a review guide from this tool, so its own scripts do not run."

@@ -36,7 +36,7 @@ The guide's commit is `data-head` on `<main>`. An older guide has it only in
 python3 changes.py --repo <local copy> --base origin/<base> --old <guide SHA> --new <head SHA>
 ```
 
-Run it from this skill's folder. Never use `git diff <old-sha>...<new-sha>` instead:
+The commands it prints work from any folder. Never use `git diff <old-sha>...<new-sha>` instead:
 after a merge from the target branch, that diff holds other people's work.
 
 - `same`: this is **no PR diff**. The head can differ, for example after a merge or a rebase.
@@ -58,11 +58,8 @@ that `changes.py` printed, and offer a rebuild from scratch. Rebuild only after 
 Do not reread the PR. Do not rewrite Lesson, Story, Technical, or Detailed content.
 If the head SHA moved, write the new SHA, after `python3 versions.py keep <guide path>`.
 
-If the template chrome changed (`data-prg-chrome` on `<html>` differs from
-`refresh.py`, or chrome is missing): run [refresh.md](refresh.md) on that file.
-
-If the template is already current: leave the file. Reply with the path and
-that the guide is already at this SHA.
+Run `python3 refresh.py <guide path>`. It says `wrote` when the design changed and `ok` when the
+guide was current. Reply with the path and that the guide is already at this SHA.
 
 Refresh cannot invent Lesson, Story, or Technical steps. An old guide with no
 steps stays Detailed until a scratch run. A guide with Lesson and Story keeps
@@ -96,8 +93,8 @@ Update only what those changes touch:
 Keep every section, item, step, and question the new diff does not touch.
 Keep Suggestions unless the user asked to refresh that code review.
 
-Then restamp chrome with [refresh.md](refresh.md) if the template changed.
-Write the new SHA. Say which commits the additive pass covered.
+Write the new SHA. Then always run `python3 refresh.py <guide path>`: it protects the new text
+([refresh.md](refresh.md)). Say which commits the additive pass covered.
 
 ## Scratch
 

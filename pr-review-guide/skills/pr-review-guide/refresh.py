@@ -151,8 +151,7 @@ def restamp(html: str, text: str, library: str | None = None) -> tuple[str, list
         return None
     safe, found = protect(main)
     new_main = upgrade_main(safe)
-    # Filled guides still keep the template comment, which names {{SLOTS}}.
-    if re.search(r"<h1>\s*\{\{", new_main):
+    if re.search(r"<h1>\s*\{\{TITLE\}\}\s*</h1>", new_main):
         return None
     title = hide_secrets(extract_title(html) or "")[0]
     if library:
@@ -174,6 +173,11 @@ def verify(old_main: str, new_main: str, out: str) -> None:
         raise RefreshError("the refresh would drop a section")
 
 
+def has_design(html: str) -> bool:
+    """Whether a guide was finished before. One that was just written from the template has no styles."""
+    return "<style" in html[: html.find("<main")]
+
+
 def refresh_file(path: Path, text: str, dry_run: bool) -> tuple[str, list[str]]:
     """Refresh one guide. Says what happened (skip, ok, would or wrote) and what was found in it."""
     if path.suffix != ".html":
@@ -184,11 +188,12 @@ def refresh_file(path: Path, text: str, dry_run: bool) -> tuple[str, list[str]]:
         return "skip", []
     page, found = new
     if page == html:
+        if not dry_run:
+            place_libraries(path.resolve().parent)
         return "ok", found
     if dry_run:
         return "would", found
-    # A page without a design mark was just written from the template. It has no version to keep.
-    if 'data-prg-chrome=""' not in html:
+    if has_design(html):
         announce(first_copy([path]))
         keep(path)
     write_whole(path, page, same_age=True)
@@ -225,8 +230,12 @@ def main() -> int:
     for path in files:
         try:
             result, found = refresh_file(path, text, args.dry_run)
-        except (OSError, UnicodeError, RefreshError) as err:
-            print(f"fail  {path} (left as it is: {err})", file=sys.stderr)
+        except Exception as err:  # One bad guide never stops the others.
+            print(f"fail  {path} (left as it is: {err or type(err).__name__})", file=sys.stderr)
+            failed += 1
+            continue
+        if result == "skip" and path in args.paths and path.suffix == ".html":
+            print(f"fail  {path} (not a filled review guide, so it has no protection)", file=sys.stderr)
             failed += 1
             continue
         counts[result] += 1

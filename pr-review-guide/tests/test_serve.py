@@ -64,6 +64,19 @@ class Serve(ToolCase):
     def ends(self, process: subprocess.Popen) -> int:
         return process.wait(timeout=15)
 
+    def test_works_without_a_place_to_remember_things(self) -> None:
+        (self.home / ".local").write_text("not a folder")
+        other = self.page("mine.html", guide(title="From another folder"), self.home / "elsewhere")
+        _process, url = self.start(other)
+        self.assertTrue("From another folder" in self.get(url))
+        self.assertEqual(self.files_in_list(), ["guide-api-1.html", "mine.html"])
+
+    def test_a_half_written_guide_waits(self) -> None:
+        whole = self.guide.read_text(encoding="utf-8")
+        _process, url = self.start(self.guide)
+        self.guide.write_text(whole[: whole.index("<main") + 2000], encoding="utf-8")
+        self.assertTrue("This guide is being written" in self.get(url))
+
     def test_opens_the_named_guide(self) -> None:
         _process, url = self.start(self.guide)
         self.assertIn("a card row is locked", self.get(url))

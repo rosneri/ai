@@ -144,14 +144,14 @@ td {
   width: 100%;
 }
 /* Code in a cell never widens the table: it takes the cell width and scrolls inside it. */
-#impact table td .snipwrap,
-#impact table td .dview {
+td .snipwrap,
+td .dview {
   width: 0;
   min-width: 100%;
   max-width: 100%;
   overflow-x: auto;
 }
-#impact table td .d2h-wrapper {
+td .d2h-wrapper {
   max-width: 100%;
 }
 #impact table th {
@@ -1092,7 +1092,7 @@ details.src {
   #technical::before {
     content: "Technical";
   }
-  body.focus main > details.sec {
+  body.focus main > details.sec:not(.focus-sec) {
     display: block;
   }
   body.focus .fi {

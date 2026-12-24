@@ -5,6 +5,7 @@
   const { main, all, make, button, store, say, copy, plain, titleOf, onEscape, putNear } = prg;
   const KEY = `prg-ask:${prg.page}`;
   const DRAFT = `prg-ask-draft:${prg.page}`;
+  const EDIT = `prg-ask-edit:${prg.page}`;
   const badge = document.getElementById("askbadge");
   const toggle = document.getElementById("askopen");
   const ITEM = ".card:has(h4), tr[id], .step";
@@ -16,12 +17,19 @@
       return otherwise;
     }
   }
-  const readAll = () => {
+  // Questions from before 0.5.0 have no id.
+  const idOf = ({ id, section, excerpt, question }) =>
+    id || [section, excerpt, question].join("\n");
+  let saving = true;
+  function latest() {
+    if (!saving) return questions;
     const saved = read(KEY, []);
-    return Array.isArray(saved) ? saved : [];
-  };
-  let questions = readAll();
+    return Array.isArray(saved) ? saved.map((one) => ({ ...one, id: idOf(one) })) : [];
+  }
+  let questions = latest();
+  // Text that was typed and not added or saved yet. It survives Escape and a reload.
   let draft = read(DRAFT, null);
+  let editing = read(EDIT, null);
 
   // Where a text stands. Spaces do not count, because a selection and the page differ in them.
   const squash = (text) => text.replace(/\s+/g, "");
@@ -160,7 +168,7 @@
   }
 
   // The box to write in.
-  const tip = button("Ask more", () => write(offered), {
+  const tip = button("Ask more", () => start(offered), {
     className: "ask-ui",
     id: "askbtn",
     hidden: true,
@@ -173,21 +181,33 @@
   panel.ariaLabel = "Questions";
   document.body.append(tip, box, panel);
 
-  function keep() {
-    const saved = store.set(KEY, JSON.stringify(questions));
+  function show() {
     badge.textContent = questions.length;
-    if (!saved) {
+    if (!panel.hidden) list();
+  }
+
+  // Another tab can hold the same guide, so every change starts from what is saved now.
+  function change(how) {
+    questions = how(latest());
+    const before = saving;
+    saving = store.set(KEY, JSON.stringify(questions));
+    if (before && !saving) {
       say("This browser does not save questions for this page. Copy them before you close it.", {
         seen: true,
       });
     }
-    if (!panel.hidden) list();
+    show();
   }
+  const update = (ids, values) =>
+    change((saved) => saved.map((one) => (ids.includes(one.id) ? { ...one, ...values } : one)));
 
-  // A question that was typed and not added yet. It survives Escape and a reload.
   function keepDraft(next) {
     draft = next;
     store.set(DRAFT, JSON.stringify(draft));
+  }
+  function keepEdit(next) {
+    editing = next;
+    store.set(EDIT, JSON.stringify(editing));
   }
 
   function write(place) {
@@ -203,10 +223,11 @@
         text.focus();
         return;
       }
-      questions = [...readAll(), { section, excerpt, question: text.value.trim(), ref }];
+      const id = `${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 8)}`;
+      const added = { id, section, excerpt, question: text.value.trim(), ref };
       done();
       getSelection().removeAllRanges();
-      keep();
+      change((saved) => [...saved, added]);
       say(`Question added. ${questions.length} in total.`, { seen: true });
     };
     text.onkeydown = (event) => {
@@ -223,6 +244,16 @@
     text.focus();
   }
 
+  // One question at a time: unfinished text stays with the text it is about.
+  function start(place) {
+    if (!draft || (place.excerpt === draft.excerpt && place.ref.anchor === draft.ref?.anchor)) {
+      write(place);
+      return;
+    }
+    resume();
+    say("Add or cancel this question first.", { seen: true });
+  }
+
   function resume() {
     panel.hidden = true;
     goTo(draft);
@@ -235,7 +266,7 @@
   }
 
   onEscape(() => {
-    if (panel.hidden || panel.querySelector("textarea")) return false;
+    if (panel.hidden) return false;
     panel.hidden = true;
     toggle.focus();
     return true;
@@ -261,63 +292,66 @@
     (range.startContainer.parentElement || node).scrollIntoView({ block: "center" });
   }
 
-  function change(question, values) {
-    Object.assign(question, values);
-    keep();
-  }
-
   async function copyThese(these, on) {
     if (!(await copy(markdown(these), on))) return;
-    for (const question of these) question.copied = true;
+    const ids = these.map((question) => question.id);
     // The button shows "Copied" for a moment before the list is drawn again.
-    setTimeout(keep, 1200);
+    setTimeout(() => update(ids, { copied: true }), 1200);
+  }
+
+  // The field to change a question. What is typed stays when the list is drawn again.
+  function editor(question) {
+    const field = make("textarea", { value: editing.text });
+    field.ariaLabel = "Your question";
+    field.oninput = () => keepEdit({ id: question.id, text: field.value });
+    const end = () => {
+      keepEdit(null);
+      list();
+    };
+    const save = () => {
+      const text = field.value.trim();
+      const changed = text && text !== question.question;
+      end();
+      if (changed) update([question.id], { question: text, copied: false });
+    };
+    return [field, make("div", { className: "row" }, button("Save", save), button("Cancel", end))];
+  }
+
+  function controls(question) {
+    const link = question.ref?.editor;
+    return make(
+      "div",
+      { className: "row" },
+      button("Go to", () => goTo(question)),
+      link ? make("a", { className: "btn", href: link, textContent: "Open in editor" }) : null,
+      button("Copy", (event) => copyThese([question], event.currentTarget)),
+      button("Edit", () => {
+        keepEdit({ id: question.id, text: question.question });
+        list();
+        panel.querySelector("textarea").focus();
+      }),
+      button("Delete", () => change((saved) => saved.filter((one) => one.id !== question.id))),
+    );
   }
 
   function item(question) {
-    const { sure } = placeOf(question);
-    const text = make("p", { className: "asked", textContent: question.question });
-    const row = make("div", { className: "row" });
-    const editor = question.ref?.editor;
-    row.append(
-      button("Go to", () => goTo(question)),
-      ...(editor
-        ? [make("a", { className: "btn", href: editor, textContent: "Open in editor" })]
-        : []),
-      button("Copy", (event) => copyThese([question], event.currentTarget)),
-      button("Edit", () => {
-        const field = make("textarea", { value: question.question });
-        field.ariaLabel = "Your question";
-        text.replaceWith(field);
-        const save = button("Save", () => {
-          const next = field.value.trim();
-          field.remove();
-          if (next && next !== question.question)
-            change(question, { question: next, copied: false });
-          else list();
-        });
-        row.replaceChildren(save, button("Cancel", list));
-        field.focus();
-      }),
-      button("Delete", () => {
-        questions = questions.filter((other) => other !== question);
-        keep();
-      }),
-    );
+    const unsure = "Check the place: the guide changed.";
     return make(
       "div",
       { className: "item" },
       make("div", { className: "sec", textContent: where(question) }),
-      sure
-        ? null
-        : make("div", { className: "unsure", textContent: "Check the place: the guide changed." }),
+      placeOf(question).sure ? null : make("div", { className: "unsure", textContent: unsure }),
       make("blockquote", { textContent: question.excerpt }),
-      text,
+      ...(editing?.id === question.id
+        ? editor(question)
+        : [make("p", { className: "asked", textContent: question.question }), controls(question)]),
       question.copied ? make("div", { className: "copied-tag", textContent: "Copied" }) : null,
-      row,
     );
   }
 
   function list() {
+    const typing = panel.contains(document.activeElement) ? document.activeElement : null;
+    const caret = typing?.selectionStart;
     const left = questions.filter((question) => !question.copied);
     const close = button("Close", () => {
       panel.hidden = true;
@@ -351,6 +385,11 @@
           ]),
       make("div", { className: "row foot" }, copyNew, copyAll, close),
     );
+    if (typing?.matches("textarea")) {
+      const field = panel.querySelector("textarea");
+      field?.focus();
+      field?.setSelectionRange(caret, caret);
+    }
   }
 
   toggle.onclick = () => {
@@ -378,17 +417,16 @@
     event.preventDefault();
     if (!box.hidden) return;
     const place = selected();
-    if (place) write(place);
+    if (place) start(place);
     else if (draft) resume();
     else say("Select some text in the guide first, then press Alt+Q.", { seen: true });
   });
 
   // Another tab with the same guide changed the questions.
   addEventListener("storage", (event) => {
-    if (event.key !== KEY || panel.querySelector("textarea")) return;
-    questions = readAll();
-    badge.textContent = questions.length;
-    if (!panel.hidden) list();
+    if (event.key !== KEY) return;
+    questions = latest();
+    show();
   });
 
   badge.textContent = questions.length;

@@ -24,7 +24,7 @@ ATTRIBUTES = set(
     "markerwidth markerheight refx refy orient".split()
 )
 ATTRIBUTE = re.compile(r"""\s+([A-Za-z_:][\w:.-]*)(?:\s*=\s*("[^"]*"|'[^']*'|[^\s"'=<>`]+))?""")
-PIECE = re.compile(r"""<!--.*?-->|</?([A-Za-z][A-Za-z0-9]*)((?:"[^"]*"|'[^']*'|[^<>"'])*)>|<(?=[A-Za-z/!?])""", re.S)
+PIECE = re.compile(r"""</?([A-Za-z][A-Za-z0-9]*)((?:"[^"]*"|'[^']*'|[^<>"'])*)>|<(?=[A-Za-z/!?])""", re.S)
 LINK = re.compile(r"(?:https?://|(?:cursor|vscode|vscode-insiders|windsurf)://file/|#|/g/)", re.I)
 PAGE_LINK = re.compile(r"(?:file:///|\.{0,2}/)?[^:]*\.html(?:[#?].*)?$", re.I)
 PICTURE = re.compile(r"data:image/(?:png|jpeg|gif|webp);base64,[A-Za-z0-9+/=\s]*$", re.I)
@@ -74,23 +74,29 @@ def safe_comment(text: str) -> bool:
 def show_code_as_text(main: str) -> tuple[str, int]:
     """The review with everything that a guide does not need shown as text, and how often that happened."""
     count = 0
-
-    def one(match: re.Match[str]) -> str:
-        nonlocal count
-        text = match.group(0)
-        if text.startswith("<!--") and len(text) > 4:
-            safe = safe_comment(text)
-        elif match.group(1):
-            name = match.group(1)
-            safe = name.lower() in TAGS if text.startswith("</") else safe_tag(name, match.group(2))
-        else:
-            safe = False
+    done = []
+    place = 0
+    while piece := PIECE.search(main, place):
+        text, name = piece.group(0), piece.group(1)
+        end = piece.end()
+        safe = False
+        if main.startswith("<!--", piece.start()):
+            close = main.find("-->", piece.start() + 4)
+            end = close + 3
+            safe = close > 0 and safe_comment(main[piece.start() : end])
+        elif name:
+            safe = name.lower() in TAGS if text.startswith("</") else safe_tag(name, piece.group(2))
+        done.append(main[place : piece.start()])
         if safe:
-            return text
-        count += not text.startswith("</")
-        return "&lt;" + show_code_as_text(text[1:])[0]
-
-    return PIECE.sub(one, main), count
+            done.append(main[piece.start() : end])
+            place = end
+        else:
+            # Only its first sign changes. What follows can hold more.
+            count += not text.startswith("</")
+            done.append("&lt;")
+            place = piece.start() + 1
+    done.append(main[place:])
+    return "".join(done), count
 
 
 QUOTE = r"(?:\"|'|`|&quot;|&#39;|&#x27;)"
@@ -116,25 +122,43 @@ SECRETS = [
     (
         "password",
         re.compile(
-            rf"(?i)(\b[\w.-]*(?:password|passwd|passphrase|pwd){QUOTE}?\s*(?::|=|=&gt;)\s*{QUOTE})"
+            rf"(?i)((?<![\w.-])[\w.-]*(?:password|passwd|passphrase|pwd){QUOTE}?\s*(?::|=|=&gt;)\s*{QUOTE})"
             rf"((?:(?!{QUOTE})[^\s<]){{6,}})(?={QUOTE})"
         ),
     ),
     (
         "key",
         re.compile(
-            rf"(?i)(\b[\w.-]*(?:secret|token|api[_-]?key|access[_-]?key|private[_-]?key|encryption[_-]?key){QUOTE}?"
-            rf"\s*(?::|=|=&gt;)\s*{QUOTE})((?=[^\s<]*\d)(?=[^\s<]*[A-Za-z])(?:(?!{QUOTE})[^\s<]){{16,}})(?={QUOTE})"
+            rf"(?i)((?<![\w.-])[\w.-]*(?:secret|token|api[_-]?key|access[_-]?key|private[_-]?key|encryption[_-]?key)"
+            rf"{QUOTE}?\s*(?::|=|=&gt;)\s*{QUOTE})((?:(?!{QUOTE})[^\s<]){{16,}})(?={QUOTE})"
         ),
     ),
     (
-        "key",
+        "password",
         re.compile(
             r"(?m)(^[+\- ]?[ \t]*(?:export )?[A-Z][A-Z0-9_]*(?:PASSWORD|SECRET|TOKEN|_KEY)[A-Z0-9_]*[ \t]*[=:][ \t]*)"
             r"([^\s\"'<>$(){}&]{8,})(?=\s*$|<)"
         ),
     ),
 ]
+
+
+def made_of_words(value: str) -> bool:
+    """Whether a value reads like a name or a label: "user.v2.settings" does, "x7Kq2mZ" does not."""
+    pieces = re.findall(r"[A-Z]?[a-z]+|[A-Z]+|\d+", value)
+    size = sum(map(len, pieces))
+    digits = sum(len(piece) for piece in pieces if piece.isdigit())
+    return size >= 3.5 * len(pieces) and digits <= size / 5
+
+
+def not_secret(kind: str, value: str) -> bool:
+    """Words for a person, sample values and names of settings stand where a secret could."""
+    if NOT_REAL.match(value):
+        return True
+    if kind == "password":
+        one_word = not re.search(r"[-._:/]", value)
+        return not re.search(r"[\d@#$%^&*]", value) or (not one_word and made_of_words(value))
+    return kind == "key" and (not re.search(r"\d", value) or made_of_words(value))
 
 
 def hide_secrets(main: str) -> tuple[str, list[str]]:
@@ -144,7 +168,7 @@ def hide_secrets(main: str) -> tuple[str, list[str]]:
 
         def one(match: re.Match[str], kind: str = kind) -> str:
             before, value = match.groups() if match.re.groups else ("", match.group(0))
-            if NOT_REAL.match(value) and kind != "private key":
+            if kind != "private key" and not_secret(kind, value):
                 return match.group(0)
             kinds[kind] = None
             return f"{before}[hidden: {kind}]"

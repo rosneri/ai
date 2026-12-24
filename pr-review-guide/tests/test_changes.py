@@ -62,6 +62,15 @@ class Changes(ToolCase):
         self.commit(**{"new.txt": ["new"]})
         self.assertEqual(self.answer(), ("changed", {"new.txt": "new"}))
 
+    def test_the_printed_command_works_from_any_folder(self) -> None:
+        folder = self.repo / "it's here"
+        folder.mkdir()
+        self.commit(**{"it's here/new.txt": ["a new line"]})
+        done = self.run_tool("changes.py", "--repo", folder, "--base", "main", "--old", self.old)
+        command = done.stdout.splitlines()[-1].strip()
+        shown = subprocess.run(command, shell=True, cwd=self.home, capture_output=True, text=True)
+        self.assertIn("+a new line", shown.stdout, shown.stderr)
+
     def test_merging_main_is_not_a_change(self) -> None:
         self.main_moves(**{"other.txt": ["someone else's work"], "added.txt": ["more of it"]})
         self.git("merge", "-q", "--no-edit", "main")

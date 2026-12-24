@@ -1,4 +1,5 @@
 import re
+import time
 import unittest
 
 from sample import guide
@@ -58,6 +59,12 @@ class PageCode(unittest.TestCase):
                 self.assertIsNone(re.search(r"<(?!/?b>)", safe), safe)
                 self.assertEqual(safe.replace("&lt;", "<"), text)
 
+    def test_long_text_is_quick(self) -> None:
+        started = time.monotonic()
+        for text in ("a.b-" * 20000, "<!--" * 5000 + "-->", '<a "' * 10000, "password" * 10000):
+            hide_secrets(show_code_as_text(text)[0])
+        self.assertLess(time.monotonic() - started, 5)
+
     def test_doing_it_twice_changes_nothing_more(self) -> None:
         review = review_in(guide().replace("Transfers fail", "<script>x</script> api_key: 'abcd1234efgh5678ijkl'"))
         once, found = protect(review)
@@ -74,7 +81,9 @@ class Secrets(unittest.TestCase):
             "-----BEGIN RSA PRIVATE KEY-----\n+MIIE\n+abc\n-----END RSA PRIVATE KEY-----": "private key",
             "postgres" + "://app:pa55word@db:5432/x": "password in an address",
             "password: &quot;hunter2hunter&quot;": "password",
-            "+DB_PASSWORD=s3cretvalue": "key",
+            'password: "Summer2024!"': "password",
+            "+DB_PASSWORD=s3cretvalue": "password",
+            'secret: "550e8400-e29b-41d4-a716-446655440000"': "key",
             '{"api_key": "abcd1234efgh5678ijkl"}': "key",
         }.items():
             with self.subTest(text=text):
@@ -95,6 +104,11 @@ class Secrets(unittest.TestCase):
             "7bdf649c1a2b3c4d5e6f708192a3b4c5d6e7f809",
             "https://github.com/acme/api/pull/7",
             'password: "changeme"',
+            '"password": "string"',
+            "confirmPassword: 'Bevestigen'",
+            "password: 'error.password.required2'",
+            "accessKey: 'user.v2.settings.page'",
+            'token: "design-token-color-primary-500"',
         ):
             with self.subTest(text=text):
                 self.assertEqual(hide_secrets(text), (text, []))

@@ -23,6 +23,7 @@ BASE is the target branch, or a commit on it. The first line of the output is th
 from __future__ import annotations
 
 import argparse
+import os
 import re
 import shlex
 import subprocess
@@ -104,6 +105,11 @@ def compare(repo: str, base: str, old: str, new: str) -> list[tuple[str, str, st
     old_start, new_start = own_start(repo, base, old), own_start(repo, base, new)
     before, after = names(repo, old_start, old), names(repo, new_start, new)
     tree, conflicts = carried(repo, new_start, old)
+    try:
+        top = git(repo, "rev-parse", "--show-toplevel").strip("\n")
+    except CannotTell:
+        top = os.path.abspath(repo)  # A copy without files.
+    diff = f"git -C {shlex.quote(top)} diff"
     rows = []
     for name in sorted(names(repo, tree, new)):
         source = tree
@@ -119,7 +125,7 @@ def compare(repo: str, base: str, old: str, new: str) -> list[tuple[str, str, st
             state = "resolved" if same else "changed"
         else:
             state = "changed"
-        rows.append((state, name, f"git diff {source} {new} -- {shlex.quote(name)}"))
+        rows.append((state, name, f"{diff} {source} {new} -- {shlex.quote(name)}"))
     return rows
 
 

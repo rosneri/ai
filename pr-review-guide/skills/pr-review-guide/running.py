@@ -111,7 +111,11 @@ def command_of(pid: int) -> str:
 
 def known_ports() -> list[int]:
     ports = []
-    for path in state_dir().glob("list-*.json"):
+    try:
+        files = list(state_dir().glob("list-*.json"))
+    except OSError:
+        return []
+    for path in files:
         port = read_state(path).get("port")
         if isinstance(port, int) and 0 < port < 65536:
             ports.append(port)
