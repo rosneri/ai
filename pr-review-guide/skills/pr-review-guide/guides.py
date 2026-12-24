@@ -8,7 +8,6 @@ import tempfile
 from pathlib import Path
 
 SKILL = Path(__file__).resolve().parent
-TEMPLATE = SKILL / "template.html"
 
 
 def tool_version() -> str:

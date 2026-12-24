@@ -10,8 +10,8 @@ from guides import review_in  # noqa: E402  (sample puts the skill on the path)
 
 
 def old_design(html: str) -> str:
-    """The guide as an earlier template would have made it."""
-    return html.replace('data-prg-chrome=""', 'data-prg-chrome="old"').replace("</style>", "/* earlier design */</style>", 1)
+    """The guide as an earlier version would have made it."""
+    return html.replace('data-prg-chrome=""', 'data-prg-chrome="old"').replace("</head>", "<style>/* earlier design */</style></head>", 1)
 
 
 main_of = review_in

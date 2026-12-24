@@ -12,4 +12,4 @@ change against the published packages.
 
 `LICENSES.txt` holds the license texts. To update one, change its version in
 `pr-review-guide/tests/browser/package.json`, run `npm install` and `node vendor.cjs --write` there,
-and change the file name in `template.html`.
+and change the file name in `design/`.

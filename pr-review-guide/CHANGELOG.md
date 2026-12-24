@@ -1,5 +1,24 @@
 # Changes
 
+## 0.5.0
+
+The controls of a guide work, and nothing is cut or blank on paper. Refresh your guides to get this
+in guides that you open straight from disk. The list shows it in every guide.
+
+- Back and Next stay on the screen in every window size, and the whole step scrolls with the page.
+- Lesson, Story, Technical and Detailed are one row of buttons.
+- The browser's Back and Forward go through the steps and sections, and a reload stays where you were.
+- The size bar shows its parts. A box in a diagram opens its links.
+- Copy on a diff can be clicked, and gives the code after the change, without the old lines.
+- "Go to" on a question opens the right view. A question stays with its item after a rerun or a
+  rebuild. When the place is not certain it says "Check the place". Your older questions stay.
+- Escape keeps a half-typed question, Edit has Cancel, and all questions can be copied again.
+- Focus mode follows the contents, the links and the browser's Back, and ends when you change the view.
+- Print draws every diagram, in light colors, with all steps, whole tables and whole lines of code.
+  Afterwards the page is as it was.
+- A guide says which parts it does not have because it was made by an earlier version.
+- `template.html` now holds only the content to fill in, a sixth of what Claude had to read before.
+
 ## 0.4.0
 
 - **A pull request gets no control through its guide.** Page code from a pull request is shown as text

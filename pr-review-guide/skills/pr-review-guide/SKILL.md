@@ -210,11 +210,8 @@ Detailed mode keeps Steps 3–5 as they are.
 
 ## Step 7 — Render
 
-Fill in [template.html](template.html) (premade layout: Human and Detailed modes, Lesson,
-Story, and Technical paths, dark by default with a persisted light toggle, sticky contents sidebar,
-collapsible sections, importance chips, syntax-highlighted snippets with copy buttons, print
-styles; Mermaid follows the theme). Fill only the slots, do not
-redesign the page. Write a single self-contained file at the path the user named, or at the
+Fill in [template.html](template.html). It holds only the content; `refresh.py` adds the design and the
+controls (see "Finish the page"). Fill only the slots. Write a single self-contained file at the path the user named, or at the
 `write` path that `find.py` printed ([update.md](update.md)); it never belongs to another PR's guide.
 Default: a folder **outside** any repo (`~/pr-review-guides/`) unless the current directory is the user's own repo; never write
 generated files into a repo you are only reviewing.
@@ -247,7 +244,7 @@ generated files into a repo you are only reviewing.
 - Diagrams go in `<pre class="mermaid">`; escape `<`, `>`, `&` inside them.
 - HTML-escape all PR-derived text.
 - **Finish the page.** Run `python3 refresh.py PATH` after you wrote or changed the guide. It adds the
-  rules that keep page code from the PR from running, shows such code as text, hides likely secrets, and
+  design, and the rules that keep page code from the PR from running, shows such code as text, hides likely secrets, and
   puts the libraries next to the guide in `.prg-lib/`. The page needs no internet. When it reports
   something, fix the escaping in the guide or add the item, and run it again.
 - For Markdown output, emit the same sections with ` ```mermaid ` fences.

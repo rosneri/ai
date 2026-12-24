@@ -1,11 +1,11 @@
 # Refresh existing guides
 
-Existing HTML guides bake in the template chrome (CSS, sidebar, scripts). After a
-template change, restamp them. Do not rebuild the review content.
+Each HTML guide holds the design it was made with (styles, sidebar, scripts). After the
+design changed, refresh the guides. Do not rebuild the review content.
 
-Use this when a rerun finds **no new PR diff** and the template changed
+Use this when a rerun finds **no new PR diff** and the design changed
 ([update.md](update.md)). If the PR has new commits, patch the guide first, then
-restamp chrome if needed.
+refresh it if needed.
 
 ```
 python3 refresh.py PATH
@@ -15,16 +15,13 @@ python3 refresh.py PATH
 `~/Developer/tickets/*/reviews/*.html` and `~/pr-review-guides/*.html`.
 
 - Keeps `<title>` and `<main>`.
-- Replaces head, sidebar, and scripts from [template.html](template.html).
+- Replaces everything around the review with the current design, from [design/](design/).
 - Shows page code that came in from the pull request as text, and hides likely passwords and keys.
   Prints what it found. This is the only change to the review itself.
 - Puts the libraries for diagrams and diffs in `.prg-lib/` next to the guide.
-- Adds `class="sec"` on known sections, the Not affected group, and an empty
-  Suggestions slot when those are missing.
-- Adds the Human / Detailed shell. If the guide has no Lesson or Story steps,
-  the page stays in Detailed until the guide is regenerated.
-- Adds an empty Technical path when that walk is missing. The Technical button
-  stays hidden until the guide has Technical steps.
+- Adds `class="sec"` on known sections, and an empty Suggestions slot when it is missing.
+- Adds no other content. The page says "Not in this older guide" where the guide lacks a path or
+  a section.
 - Removes diffs and snippets from the impact table **Go to** cells. Open file and
   Review stay.
 - Keeps every code block exactly. A guide where that is not certain is left as it is

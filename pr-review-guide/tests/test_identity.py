@@ -6,8 +6,9 @@ from pathlib import Path
 from case import ToolCase
 from sample import SHA, guide
 
-from guides import TEMPLATE, tool_version  # noqa: E402  (sample puts the skill on the path)
+from guides import tool_version  # noqa: E402  (sample puts the skill on the path)
 from identity import identity_of  # noqa: E402
+from page import template  # noqa: E402
 
 
 def about(repo: str, number: object = "", branch: str = "", title: str = "Some work") -> str:
@@ -45,8 +46,8 @@ class IdentityOf(unittest.TestCase):
                 self.assertEqual(found.key, key)
                 self.assertEqual(found.head, SHA if SHA in header else "")
 
-    def test_the_template_shows_the_version_of_the_tool(self) -> None:
-        self.assertIn(f'data-prg-version="{tool_version()}"', TEMPLATE.read_text(encoding="utf-8"))
+    def test_the_page_shows_the_version_of_the_tool(self) -> None:
+        self.assertIn(f'data-prg-version="{tool_version()}"', template())
 
 
 class Find(ToolCase):

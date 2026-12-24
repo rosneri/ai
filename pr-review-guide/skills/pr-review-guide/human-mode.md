@@ -9,12 +9,9 @@ Human mode has three paths. Fill all three.
 
 - The reader does not know the product or the implementation. Lay foundations first.
 - Each path is 4–6 `<section class="step">` blocks, shown one at a time.
-- The step pane has a fixed height, so Back and Next stay in place. Overflow scrolls inside the pane.
-- Left and Right arrow keys move to the previous or next step. In Detailed they move to the previous or next section.
-- On the last Lesson step, Next and the Right arrow open the first Story step.
-- On the last Story step, Next and the Right arrow open the first Technical step.
-- On the first Technical step, Back and the Left arrow open the last Story step.
-- On the first Story step, Back and the Left arrow open the last Lesson step.
+- Back and Next stay at the bottom of the window. The arrow keys do the same. From the last step of a
+  path, Next opens the next path.
+- Every step has its own address, so the browser's Back button returns to the step before.
 - Each step: `<h2>` title, 2–5 short bullets, **one visual** (Mermaid or `.mini`).
 - First steps use plain names: account, wallet, request, job. No unexplained
   function, table, or class names.
@@ -75,6 +72,5 @@ A later-phase call stays dashed and labeled.
 On an incremental update ([update.md](update.md)), change a Lesson, Story, or
 Technical step only when the new commits change that step's facts. Keep the
 other steps. If the existing guide has no steps, leave Human empty unless the
-user asks to redo from scratch. Refresh adds the empty shell only. A guide
-with Lesson and Story and no Technical steps stays without that path until
-the user asks to add it.
+user asks to redo from scratch. The page says which paths an older guide does
+not have.

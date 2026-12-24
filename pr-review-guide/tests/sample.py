@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """A made-up guide with every part filled, for the tests.
 
-python3 sample.py OUT [--title TITLE] writes one from the current template.
+python3 sample.py OUT [--title TITLE] writes one, before refresh.py adds the design.
 """
 from __future__ import annotations
 

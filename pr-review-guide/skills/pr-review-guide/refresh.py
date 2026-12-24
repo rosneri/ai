@@ -57,37 +57,6 @@ SUGGESTIONS_BLOCK = """        <details class="sec" id="suggestions" data-na ope
         </details>
 """
 
-NOTAFFECTED_BLOCK = """        <details class="sec" id="notaffected" hidden>
-          <summary>Not affected by this PR</summary>
-          <p class="note">
-            Sections the PR does not touch, kept here so the affected ones come first.
-          </p>
-        </details>
-"""
-
-HUMAN_BLOCK = """        <div class="modes" id="modes">
-          <button type="button" data-mode="human">Human</button>
-          <button type="button" data-mode="detailed">Detailed</button>
-        </div>
-        <div id="human">
-          <div class="paths" id="paths">
-            <button type="button" data-path="lesson">Lesson</button>
-            <button type="button" data-path="story">Story</button>
-            <button type="button" data-path="technical">Technical</button>
-          </div>
-          <div class="walk" id="lesson"></div>
-          <div class="walk" id="story" hidden></div>
-          <div class="walk" id="technical" hidden></div>
-          <div class="walknav">
-            <button type="button" id="walkback">Back</button>
-            <span id="walkpos"></span>
-            <button type="button" id="walknext">Next</button>
-            <button type="button" id="walkall">Show all steps</button>
-          </div>
-        </div>
-"""
-
-
 class RefreshError(Exception):
     """The guide cannot be refreshed without a risk to its content."""
 
@@ -162,54 +131,11 @@ def ensure_suggestions(main: str) -> str:
     return main.replace("</main>", SUGGESTIONS_BLOCK + "      </main>", 1)
 
 
-def ensure_notaffected(main: str) -> str:
-    if re.search(r'\bid="notaffected"', main):
-        return main
-    return main.replace("</main>", NOTAFFECTED_BLOCK + "      </main>", 1)
-
-
-def ensure_technical(main: str) -> str:
-    if not re.search(r'\bid="human"', main):
-        return main
-    if 'data-path="story"' in main and 'data-path="technical"' not in main:
-        main = main.replace(
-            '<button type="button" data-path="story">Story</button>',
-            '<button type="button" data-path="story">Story</button>\n'
-            '            <button type="button" data-path="technical">Technical</button>',
-            1,
-        )
-    if not re.search(r'\bid="technical"', main) and '<div class="walknav">' in main:
-        main = main.replace(
-            '<div class="walknav">',
-            '<div class="walk" id="technical" hidden></div>\n          <div class="walknav">',
-            1,
-        )
-    return main
-
-
-def ensure_human(main: str) -> str:
-    if re.search(r'\bid="human"', main):
-        return ensure_technical(main)
-    if re.search(r'<div class="meta ws">.*?</div>', main, re.S):
-        return re.sub(
-            r'(<div class="meta ws">.*?</div>)',
-            r"\1\n" + HUMAN_BLOCK,
-            main,
-            count=1,
-            flags=re.S,
-        )
-    return ensure_technical(
-        re.sub(r"(<main\b[^>]*>)", r"\1\n" + HUMAN_BLOCK, main, count=1)
-    )
-
-
 def upgrade_main(main: str) -> str:
     inner = main
     inner = add_sec_class(inner)
     inner = strip_goto_diffs(inner)
     inner = ensure_suggestions(inner)
-    inner = ensure_notaffected(inner)
-    inner = ensure_human(inner)
     return inner
 
 

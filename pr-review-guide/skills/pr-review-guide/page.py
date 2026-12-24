@@ -7,8 +7,11 @@ import re
 import shutil
 from pathlib import Path
 
-from guides import SKILL, TEMPLATE
+from guides import SKILL, tool_version
 
+DESIGN = SKILL / "design"
+# In the order they run. The first one runs before the page is drawn.
+SCRIPTS = ("theme", "core", "order", "views", "code", "diagrams", "questions", "reading")
 VENDOR = SKILL / "vendor"
 # Next to a guide opened from disk. The list serves them from LIBRARY_URL.
 LIBRARY_FOLDER = ".prg-lib"
@@ -32,10 +35,16 @@ def swap(pattern: str, new: str, text: str) -> str:
 
 
 def template() -> str:
-    """The template with the styles of the diff view in it."""
-    styles = "".join(f"<style>{file.read_text(encoding='utf-8')}</style>\n" for file in sorted(VENDOR.glob("*.css")))
-    text = TEMPLATE.read_text(encoding="utf-8")
-    return text.replace("</head>", styles + "  </head>", 1)
+    """The design as one page without a review: the shell with its styles and scripts in it."""
+    sheets = [*sorted(VENDOR.glob("*.css")), DESIGN / "style.css"]
+    styles = "".join(f"<style>\n{sheet.read_text(encoding='utf-8')}</style>\n" for sheet in sheets)
+    first, *rest = (
+        f"<script>\n{(DESIGN / f'{name}.js').read_text(encoding='utf-8')}</script>\n" for name in SCRIPTS
+    )
+    text = (DESIGN / "shell.html").read_text(encoding="utf-8")
+    text = text.replace('data-prg-version=""', f'data-prg-version="{tool_version()}"', 1)
+    text = text.replace("  </head>", first + styles + "  </head>", 1)
+    return text.replace("  </body>", "".join(rest) + "  </body>", 1)
 
 
 def design(text: str) -> str:

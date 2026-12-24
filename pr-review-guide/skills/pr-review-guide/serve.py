@@ -50,10 +50,14 @@ META_RE = re.compile(r'<div class="meta">(.*?)</div>', re.S | re.I)
 
 
 def with_home(body: str) -> str:
+    """The page with a way back to the list: in the sidebar, or in the corner of a page without one."""
+    if CONTENTS in body:
+        return body.replace(CONTENTS, '<a data-prg-home href="/">All reviews</a>\n        ' + CONTENTS, 1)
     before, end, after = body.rpartition("</body>")
     return f"{before}{HOME_LINK}{end}{after}" if end else body + HOME_LINK
 
 
+CONTENTS = '<nav id="toc"'
 HOME_LINK = """<a data-prg-home href="/" style="position:fixed;top:12px;right:12px;z-index:50;font:13px/1 system-ui,sans-serif;padding:7px 10px;border:1px solid var(--line,#30363d);border-radius:8px;background:var(--card,#161b22);color:var(--fg,#e6edf3);text-decoration:none">All reviews</a>
 """
 

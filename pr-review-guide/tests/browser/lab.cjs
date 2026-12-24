@@ -16,17 +16,24 @@ class Lab {
     lab.guides = path.join(lab.home, "pr-review-guides");
     fs.mkdirSync(lab.guides);
     lab.browser = await playwright[process.env.BROWSER || "chromium"].launch();
-    lab.context = await lab.browser.newContext({ viewport: { width: 1280, height: 720 } });
-    // Nothing in these tests may reach another computer. What tries to is written down.
+    lab.port = 20000 + Math.floor(Math.random() * 30000);
     lab.outside = [];
-    await lab.context.route(/^(?!http:\/\/(127\.0\.0\.1|localhost)[:/])/, (route) => {
+    await lab.fresh();
+    return lab;
+  }
+
+  // A browser that remembers nothing.
+  async fresh() {
+    await this.context?.close();
+    this.context = await this.browser.newContext({ viewport: { width: 1280, height: 720 } });
+    this.context.setDefaultTimeout(15_000);
+    // Nothing in these tests may reach another computer. What tries to is written down.
+    await this.context.route(/^(?!http:\/\/(127\.0\.0\.1|localhost)[:/])/, (route) => {
       const url = route.request().url();
       if (/^(file|data|blob):/.test(url)) return route.continue();
-      lab.outside.push(url);
+      this.outside.push(url);
       return route.abort();
     });
-    lab.port = 20000 + Math.floor(Math.random() * 30000);
-    return lab;
   }
 
   guide(name, title = "Reissue cards", hostile = "") {
