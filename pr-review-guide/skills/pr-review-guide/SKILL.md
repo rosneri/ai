@@ -44,7 +44,8 @@ them, point at them, and draw the shape of the change. Say of the rest that it c
   says where it is and that it must be replaced. Made-up values in tests and examples are not secrets.
 - **Say how you know.** The author says so, you saw it in the code and name the lines, or it is your
   inference. When you are not sure, it is an inference.
-- **Importance over completeness.** What you did not read goes in Not read. Do not inflate a small PR.
+- **Importance over completeness.** What you did not read goes in What is missing. Do not inflate a small PR.
+- **Say a thing once.** One item explains a risk. Every other place names it and links to it.
 - **No bug list**, no nits and no verdict, unless the user asks for suggestions.
 - Do not ask questions along the way. Choose, and say what you chose.
 
@@ -54,27 +55,33 @@ Chromium on the computer is used without a window to test the diagrams.
 ## 1. Start
 
 ```
-python3 start.py [REF] [--repo FOLDER] [--folder FOLDER] [--scratch]
+python3 start.py [REF] [--repo FOLDER] [--folder FOLDER] [--guide FILE] [--again] [--scratch] [--full]
 ```
 
-It reads the pull request, finds an existing guide for it, and prints what the PR says, its files,
-ready commands to read its code, and the path of a **draft**. Then:
+For a very large PR this can take minutes: allow 10. It reads the pull request, finds an existing guide for it, and prints what the PR says, its files,
+ready commands to read its code, the **shape** of the guide (a short page for a tiny PR, parts for a very large one), what only
+moved, which tests got weaker, and the path of a **draft**. Then:
 
 - `NEW GUIDE` or `WRITE THE GUIDE AGAIN`: go on with step 2.
-- `UPDATE`: the draft holds the guide. Follow [update.md](update.md) instead of steps 2 and 3.
-- `NOTHING CHANGED`: the guide is already up to date. Go to step 5.
+- `UPDATE`: the draft holds the guide. Follow [update.md](update.md) instead of steps 2 and 3. Also for a correction.
+- `NOTHING CHANGED`: the guide is already up to date. Go to step 5. To correct it or to add to it, run start.py with `--again`.
 - `cannot be read`: tell the user the reason it gives. Nothing was written. Do not work around it.
 - `could be it`: an old guide that does not say which PR it is about. It is left alone. Mention it.
+- `UNFINISHED DRAFT`: from a run that did not end. When it is your own from this conversation and the PR did not
+  change since, copy its text into the new draft and go on. Drafts are deleted after 14 days.
 
-Use `--scratch` only when the user says "from scratch", "redo" or "rebuild". A new guide goes to
-`~/pr-review-guides/`, or where the user says (`--folder`), never into a repository that you only review.
+Use `--scratch` only when the user says "from scratch", "redo" or "rebuild", and `--full` when they want all parts for a tiny PR. A new guide goes to
+`~/pr-review-guides/`, or where the user says (`--folder`), never into a repository that you only review. Give the same `--folder` on every later run.
+When the user names a guide file: `--guide FILE`, and as REF its pull request, which stands in `data-repo` and `data-pr` of its `<main>`.
 
 ## 2. Read
 
 Use the commands that start.py printed. Intent first: description, commits, comments, and the ticket
 when a read-only tool can open it. Then the change, **with the code around it**.
 
-- Read the changed source files whole, one or two at a time. For a small change in a very large file, read the
+- Shape `short`: the changed functions, their callers and their tests are enough, and
+  what the new code relies on. Do not read further.
+- Otherwise read the changed source files whole, one or two at a time, because long output is cut. For a small change in a very large file, read the
   function around it and what that function uses. Then read up to 10 callers and 10 tests, chosen by what you flag.
 - Find the entry points, what moved between layers, changes to schemas and contracts, and decisions
   that the code embeds: a new dependency, a new pattern, something chosen over an obvious alternative.
@@ -84,30 +91,32 @@ when a read-only tool can open it. Then the change, **with the code around it**.
   who calls or reads it. Indirect: shared state, events, contracts, settings. In time: order, locks,
   races, retries, deploy order, caches.
 - "Covered by tests" and "not tested" are claims too. Open the test, or write "tests not checked".
-- Very large PR (over 100 files or 5000 lines): work from the file list and the riskiest files, and
-  say in Not read what you left out. Never pretend to cover all of it.
+- Compare the description, and the ticket, with what the code does. Differences go in What is missing.
+- Very large PR (over 100 files or 5000 lines): work from the file list and the riskiest files, and mark the
+  rows of what you left out with `data-unread`. Never pretend to cover all of it.
 
 ## 3. Write the draft
 
-Edit the draft. [content.md](content.md) has the form and the rules of every part, and
-[writing-style.md](writing-style.md) says how to write. Read both once.
+Edit the draft, or write the whole file anew at the same path. [content.md](content.md) has the form and the rules of every part, and
+[writing-style.md](writing-style.md) says how to write. Read both once. The chapter Shapes says which parts of content.md you need.
 
 You write only what needs judgment. You name places (`data-at="src/a.ts:12-20"`), and the script
 adds the code, links, sizes and marks. Never copy code, line links or sizes by hand.
 
-Fill every part, or say in `data-none` why it does not apply. For a code review, also follow
+Fill every part, or say in `data-none` why it does not apply. The first screen, the paths of a full guide and files are always filled. For a code review, also follow
 [suggestions.md](suggestions.md).
 
 ## 4. Check and finish
 
 **First the claims.** A wrong `seen` is the worst mistake a guide can make, because the reader will not check it, and
-the writer does not find their own. Give the check to a fresh pair of eyes: start one subagent with only this, the paths filled in:
+the writer does not find their own. For the shape `short`, follow [check.md](check.md) yourself. For every other guide, give the
+check to a fresh pair of eyes: start one subagent with only this, the paths filled in:
 
 > Read SKILL_FOLDER/check.md and follow it for the draft DRAFT. Reply with what is wrong.
 
 Look at each finding in the code, then correct the draft: say less, name the right lines, or mark it `guess`. Correct the
 same thing where it is told again. Read your corrections once with `python3 finish.py --claims --new DRAFT`. If you cannot
-start a subagent, follow [check.md](check.md) yourself and write in Not read that nobody else checked the claims.
+start a subagent, follow [check.md](check.md) yourself and write in What is missing, under `unread`, that nobody else checked the claims (a `short` guide needs no such note).
 
 **Then the guide.**
 
@@ -116,7 +125,7 @@ python3 finish.py DRAFT
 ```
 
 It writes the guide and checks it: parts filled, places and quotes exact, links valid, every file
-listed, diagrams drawn. Under `NOT COMPLETE` it lists what failed. Correct the draft and run it again.
+listed, diagrams drawn. Exit code 1 means not complete. Under `NOT COMPLETE` it lists what failed. Correct the draft and run it again.
 It does not know whether lines prove a claim.
 When something cannot be fixed after an honest try, leave it: the guide says what is missing. Never
 make a check pass by removing something true or by weakening what you say.
@@ -127,8 +136,9 @@ make a check pass by removing something true or by weakening what you say.
 python3 serve.py GUIDE
 ```
 
-It opens the guide from the local list, where marks and questions are saved ([serve.md](serve.md)).
-Reply with the address it prints, the file path, the TL;DR, the Read closely list, and what the
+Run it in the background: it goes on until 30 minutes after the last use. It prints the address of the guide in the local
+list, where marks and questions are saved ([serve.md](serve.md)).
+Reply with the address it prints, the file path, what the first screen says, the files to read closely, and what the
 guide does not cover. Not the whole guide. If the guide is not complete, say that first.
 
 ## More

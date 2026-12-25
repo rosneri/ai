@@ -45,6 +45,7 @@ afterEach(async () => {
 after(() => lab.close());
 
 async function survives(page) {
+  await page.locator("#views a[data-view=lesson]").click();
   await page.locator("figure.viz svg").first().waitFor();
   await page.waitForTimeout(1500);
   assert.equal(await page.evaluate(() => window.hacked), undefined);
@@ -53,6 +54,7 @@ async function survives(page) {
     await page.getByText("window.hacked = 'script'").count(),
     "the attack is shown as text",
   );
+  await page.locator("#views a[data-view=start]").click();
   await page.getByText("shown as text and did not run").waitFor();
   await page.getByText("contains what looks like a secret").waitFor();
   assert.ok(!(await page.content()).includes(SECRET), "the secret is hidden");
@@ -92,8 +94,9 @@ test("a normal guide needs nothing from outside and shows diagrams and diffs", a
   lab.tool("refresh.py", file);
   const opened = await lab.page(pathToFileURL(file).href);
   for (const page of [served, opened]) {
+    await page.locator("#views a[data-view=lesson]").click();
     await page.locator("#lesson-1 figure.viz svg").waitFor();
-    await page.getByRole("button", { name: "Detailed" }).click();
+    await page.locator("#views a[data-view=detailed]").click();
     await page.locator(".d2h-wrapper").first().waitFor();
     assert.equal(await page.locator(".guard").count(), 0);
     assert.deepStrictEqual(page.errors, []);

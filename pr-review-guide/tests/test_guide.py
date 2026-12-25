@@ -1,7 +1,8 @@
 import re
+import time
 import unittest
 
-from lab import CARD, LOCKED, SERVICE, PullCase, filled
+from lab import CARD, CLOSE, LOCKED, SERVICE, PullCase, filled
 from sample import guide
 
 import record
@@ -52,8 +53,8 @@ class NewGuide(PullCase):
 
     def test_sizes(self) -> None:
         page = self.write()
-        self.assertIn("Source: 1 file, ", page)
-        self.assertIn("Config, docs, generated: 1 file, ", page)
+        self.assertIn("67% source, 1 file ", page)
+        self.assertIn("1 generated file not counted", page)
 
     def test_removed_code_goes_to_the_version_before(self) -> None:
         start = self.git("rev-parse", "main")
@@ -93,10 +94,10 @@ class NewGuide(PullCase):
         self.assertRegex(done, r"(?m)^1\. ")
         self.assertNotIn("Indirect", done)
         self.assertNotIn("- Check", done)
-        self.assertIn("0 of 3 claims shown", self.run_tool("finish.py", "--claims", "--new", self.draft).stdout)
+        self.assertIn("0 of 5 claims marked seen are shown", self.run_tool("finish.py", "--claims", "--new", self.draft).stdout)
         self.draft.write_text(self.draft.read_text(encoding="utf-8").replace("It read <q>", "It only read <q>"), encoding="utf-8")
         again = self.run_tool("finish.py", "--claims", "--new", self.draft).stdout
-        self.assertIn("1 of 3 claims shown", again)
+        self.assertIn("1 of 5 claims marked seen are shown", again)
         self.assertIn("LOOK TWICE AT: only", again)
         self.assertIn("A card row is locked", done)
         self.assertIn("         9      const card = await this.db.cards.findForUpdate(cardId);", done)
@@ -180,15 +181,23 @@ class Unfinished(PullCase):
     def test_each_gap(self) -> None:
         cases = [
             ("this part is empty", ('<section id="data" data-none="No table changes."></section>', "")),
-            ("still holds …", ("The timeout.", "…")),
-            ("names no place", (' data-at="src/card.repository.ts:9">\n    <h4>', ">\n    <h4>")),
+            ("still holds …", ("<li>The timeout.</li>", "<li>…</li>")),
+            ("names no place", (' data-at="src/card.repository.ts:9" data-tests', " data-tests")),
             ("say in data-ticket", (' data-ticket="Read."', "")),
             ("not 900", ("src/card.repository.ts:9", "src/card.repository.ts:900")),
             ("is not in the code", ("src/transfer.service.ts:6-9", "src/transfer.ts:6-9")),
             ("not in the pull request", ("12 failures a week", "90 failures a week")),
             ("not listed: package-lock.json", ('data-file="package-lock.json"', 'data-file="src/card.repository.ts"')),
+            ("stands in two places", ('data-file="package-lock.json"', 'data-file="src/card.repository.ts"')),
+            ("not a reason that a reader can check", ("Written by npm.", "Low risk, simple config.")),
+            ("which test covers it", (' data-tests="none: no test sets a limit"', "")),
+            ("not an item of the guide", ('<tr data-item="matters-lock"', '<tr data-item="matters-locks"')),
+            ("the main risk is medium", ('<p data-item="matters-lock"', '<p data-item="matters-transfers-read-without-a-lock"')),
+            ("so the main risk is not none", ('<p data-item="matters-lock"', '<p data-item="none"')),
+            ("say where to start", ('<p data-file="src/card.repository.ts"', '<p data-file="src/other.ts"')),
+            ("shows the same picture as", ("A[The case]", "A[The pieces]")),
             ("closes nothing", ("<li>The service only reads.</li>", "<li>The service only reads.</li></article>")),
-            ("how sure is it", (' data-how="guess">\n    <h4>Transfers', ">\n    <h4>Transfers")),
+            ("how sure is it", ('data-kind="Decision" data-how="guess"', 'data-kind="Decision"')),
             ("code without a place", ('<pre data-at="src/transfer.service.ts:6-9"></pre>', "<pre>made up</pre>")),
             ("not in the guide", ("The service only reads.", '<a href="#nowhere">See</a>')),
         ]
@@ -208,16 +217,32 @@ class Unfinished(PullCase):
         self.assertIn("sam (human)", self.page())
         self.assertNotIn('id="gaps"', self.page())
 
+    def test_a_comment_is_not_lost_in_an_empty_part(self) -> None:
+        self.comments.append({"id": 5, "body": "This deadlocks", "user": {"login": "sam", "type": "User"}, "updated_at": "1"})
+        self.answer()
+        self.start()
+        self.assertIn("the comment comment-5 by sam has no item", self.finish(filled(more='<section id="rcomments"></section>'), code=1))
+        self.assertNotIn("has no item", self.finish(filled(more='<section id="rcomments" data-none="Only a build report."></section>')))
+
+    def test_the_main_risk_is_as_certain_as_its_row(self) -> None:
+        self.start()
+        row = '<tr id="impact-close" data-risk="high" data-how="seen"'
+        text = filled().replace('<tr data-risk="low" data-how="seen"', row).replace("<li>Direct: nobody</li>", "<li>Direct: nobody</li><li>Indirect: payouts</li>")
+        self.finish(text.replace('data-item="matters-lock">A payout', 'data-item="impact-close">A payout'))
+        screen = self.page().partition('id="start"')[2].partition("Start with")[0]
+        self.assertIn("Seen in the code", screen)
+        self.assertNotIn("Inferred", screen)
+
     def test_corrected(self) -> None:
-        self.gaps(("The timeout.", "…"))
+        self.gaps(("<li>The timeout.</li>", "<li>…</li>"))
         self.finish(filled())
         self.assertNotIn('id="gaps"', self.page())
         self.assertFalse(list(self.guides.glob("*.bak")))
 
     def test_the_next_run_goes_on(self) -> None:
-        self.gaps(("The timeout.", "…"))
+        self.gaps(("<li>The timeout.</li>", "<li>…</li>"))
         self.assertIn("The guide was not complete", self.start())
-        self.edit(("…", "The timeout."))
+        self.edit(("<li>…</li>", "<li>The timeout.</li>"))
         self.finish()
         self.assertNotIn('id="gaps"', self.page())
 
@@ -268,7 +293,7 @@ class Rerun(PullCase):
         self.assertIn("Check what is said, then remove data-lost", still)
         text = self.draft.read_text(encoding="utf-8")
         text = re.sub(r' data-lost="[^"]*"', "", text).replace("Nothing limits it.", "It is limited to 500 ms.")
-        text = text.replace("<section id=\"notread\"", '<section id="extra" data-title="Timing"><ul><li>500 ms.</li></ul></section><section id="notread"')
+        text = text.replace("<section id=\"missing\"", '<section id="extra" data-title="Timing"><ul><li>500 ms.</li></ul></section><section id="missing"')
         self.finish(text)
         page = self.page()
         found = news(page)
@@ -289,7 +314,7 @@ class Rerun(PullCase):
         self.pull["body"] += " Now with a limit."
         self.answer()
         self.assertIn("edited    the description", self.start())
-        article = '<article data-risk="high" data-how="guess" id="risks-a-long-lock-blocks-payouts">'
+        article = '<article data-risk="high" data-how="guess" data-tests="none: no test sets a limit" id="risks-a-long-lock-blocks-payouts">'
         self.edit((article, article.replace("<article", '<article data-settled="The wait has a limit now."')))
         self.finish()
         self.assertIn("Settled: The wait has a limit now.", self.page())
@@ -300,6 +325,60 @@ class Rerun(PullCase):
         text = self.draft.read_text(encoding="utf-8")
         self.finish(re.sub(r'<article[^>]*id="matters-transfers.*?</article>', "", text, flags=re.S), code=1)
         self.assertIn("is not in the draft", self.page())
+
+    def test_what_may_go_without_a_word(self) -> None:
+        self.commit("later", {"src/new.ts": "one();\n"})
+        self.push()
+        self.start()
+        text = self.draft.read_text(encoding="utf-8")
+        text = re.sub(r'<section[^>]*>\s*<h2>What happens today.*?</section>', "", text, flags=re.S)
+        text = re.sub(r'<tr data-risk="low".*?</tr>', "", text, flags=re.S)
+        text = text.replace('<section id="suggestions"></section>', "")
+        text = text.replace('</article>\n<table data-tier="skim">', '</article><table data-tier="skim">')
+        text = text.replace('<table data-tier="skim">', '<table data-tier="skim"><tr data-file="src/new.ts"><td>One call.</td></tr>', 1)
+        self.assertNotIn("is not in the draft", self.finish(text))
+
+    def test_a_file_that_left_the_pull_request(self) -> None:
+        self.git("checkout", "-q", "main", "--", "src/card.repository.ts")
+        self.commit("without it", {})
+        self.push()
+        self.start()
+        self.assertNotIn('<article data-file="src/card.repository.ts"', self.draft.read_text(encoding="utf-8"))
+
+    def test_the_guide_of_another_pull_request(self) -> None:
+        self.git("switch", "-q", "-c", "other", "main")
+        self.commit("other", {"a.ts": "a\n"})
+        self.assertIn("is the guide of acme/api #7", self.start("main...other", "--repo", self.repo, "--guide", self.guide, code=3))
+        page = self.page()
+        self.guide.write_text(page.replace('data-repo="acme/api"', 'data-repo="Acme/API"'), encoding="utf-8")
+        self.assertNotIn("is the guide of", self.start("7", "--repo", self.repo, "--guide", self.guide))
+        self.guide.write_text(page.replace('data-pr="7"', 'data-pr=""').replace('data-branch="lock"', 'data-branch="zz"'), encoding="utf-8")
+        self.assertIn("the branch zz of acme/api", self.start("7", "--repo", self.repo, "--guide", self.guide, code=3))
+
+    def test_a_file_gets_another_name(self) -> None:
+        self.git("mv", "src/card.repository.ts", "src/card.repo.ts")
+        self.commit("rename", {})
+        self.push()
+        out = self.start()
+        self.assertRegex(out, r"renamed +src/card.repo.ts")
+        self.assertIn("-- src/card.repository.ts src/card.repo.ts", out)
+        self.assertNotIn("does not change it any more", out)
+        text = self.draft.read_text(encoding="utf-8")
+        self.assertIn('<article data-file="src/card.repo.ts" data-lost="the file has a new name">', text)
+        self.assertIn('data-at="src/card.repo.ts:9"', text)
+
+    def test_the_test_of_a_risk_moves_too(self) -> None:
+        spec = (self.repo / "src/card.repository.spec.ts").read_text(encoding="utf-8")
+        self.commit("another test", {"src/card.repository.spec.ts": "// one\n// two\n" + spec})
+        self.push()
+        self.start()
+        self.assertIn('data-tests="src/card.repository.spec.ts:3-5"', self.draft.read_text(encoding="utf-8"))
+
+    def test_only_claims_with_other_code_are_shown_again(self) -> None:
+        self.assertIn("The pull request did not change since then.", self.start("7", "--repo", self.repo, "--again"))
+        self.edit(("The repository locks the row.", "The repository locks one row."))
+        shown = self.run_tool("finish.py", "--claims", "--new", self.draft).stdout
+        self.assertRegex(shown, r"\n1 of \d+ claims")
 
     def test_a_new_title_keeps_the_address(self) -> None:
         self.pull["body"] += " More."
@@ -350,10 +429,6 @@ class OldGuide(PullCase):
         self.assertTrue(self.page_path.with_name("guide-api-7.html.bak").exists())
 
 
-if __name__ == "__main__":
-    unittest.main()
-
-
 class Moves(PullCase):
     """What a rerun must see, and what it must not take for a change."""
 
@@ -367,8 +442,8 @@ class Moves(PullCase):
         self.commit("two calls", {"src/pay.ts": "async function pay() {\n  await check(id);\n  await charge(id);\n}\n"})
         self.push()
         self.start()
-        row = '<tr data-file="src/pay.ts"><td>It pays.</td><td>The order.</td></tr>'
-        self.finish(filled().replace('<table data-tier="close">', f'<table data-tier="close">{row}'))
+        row = '<article data-file="src/pay.ts"><p>It pays.</p></article>'
+        self.finish(filled().replace(CLOSE, CLOSE + row))
         self.commit("other order", {"src/pay.ts": "async function pay() {\n  await charge(id);\n  await check(id);\n}\n"})
         self.push()
         self.assertRegex(self.start(), r"changed +src/pay.ts")
@@ -386,8 +461,8 @@ class Moves(PullCase):
 
     def test_a_change_inside_a_named_range(self) -> None:
         text = filled().replace(
-            'data-how="seen" data-at="src/card.repository.ts:9">\n    <h4>',
-            'data-how="seen" data-at="src/card.repository.ts:9, src/transfer.service.ts:2-8">\n    <h4>',
+            'data-how="seen" data-at="src/card.repository.ts:9" data-tests',
+            'data-how="seen" data-at="src/card.repository.ts:9, src/transfer.service.ts:2-8" data-tests',
         )
         self.assertNotEqual(text, filled())
         self.start()
@@ -405,7 +480,7 @@ class Moves(PullCase):
         self.finish(
             filled()
             .replace("src/transfer.service.ts", "src/send.service.ts")
-            .replace("</tr></table>", '</tr><tr data-file="src/send.service.ts"><td>A new name.</td><td>Nothing.</td></tr></table>', 1)
+            .replace("</tr></table>", '</tr><tr data-file="src/send.service.ts"><td>A new name.</td></tr></table>', 1)
         )
         self.main_moves({"src/transfer.service.ts": SERVICE + "// the end\n"})
         self.git("merge", "-q", "--no-edit", "main")
@@ -453,9 +528,9 @@ class Hostile(PullCase):
         self.commit("a file", {name: text})
         self.push()
         self.start()
-        row = f'<tr data-file="{name}"><td>New.</td><td>All.</td></tr>'
+        row = f'<article data-file="{name}"><p>New.</p></article>'
         more = "".join(f'<pre data-at="{name}:{place}"></pre>' for place in places.split())
-        text = filled().replace('<table data-tier="close">', f'<table data-tier="close">{row}')
+        text = filled().replace(CLOSE, CLOSE + row)
         self.finish(text.replace("<ul><li>The service only reads.</li></ul>", f"<ul><li>It reads.</li></ul>{more}"))
         return self.page()
 
@@ -493,7 +568,7 @@ class Hostile(PullCase):
         self.assertIn('data-file="app/[slug]/*"', draft)
         rows = re.findall(r'<tr data-file="[^"]+">', draft.split('id="files"')[1])
         self.assertEqual(len(rows), len(set(rows)))
-        row = "".join(f"{one}<td>Odd.</td></tr>" for one in rows if "src/" not in one and "lock" not in one)
+        row = "".join(f"{one}<td>An odd name.</td></tr>" for one in rows if "src/" not in one and "lock" not in one)
         self.finish(filled().replace('<table data-tier="skim">', f'<table data-tier="skim">{row}'))
 
     def test_a_place_that_is_none(self) -> None:
@@ -544,3 +619,195 @@ class Where(PullCase):
         out = self.start("", "--repo", self.repo)
         self.assertIn("src/other.ts", out)
         self.assertNotIn("acme/api#7", out)
+
+
+class Shapes(PullCase):
+    """The guide is as long as the pull request asks for."""
+
+    form = ()
+
+    def draft_text(self) -> str:
+        return self.draft.read_text(encoding="utf-8")
+
+    def replace_all(self, files: "dict[str, str | None]") -> str:
+        """Another pull request on the same branch."""
+        self.git("reset", "-q", "--hard", "main")
+        self.commit("the change", files)
+        self.push()
+        return self.start()
+
+    SHORT = """<main><section id="tldr"><p>A reissue locks the card row.</p><p data-item="matters-lock">The lock can last long.</p>
+      <p data-file="src/card.repository.ts">The lock.</p></section>
+      <section id="matters"><article id="matters-lock" data-risk="medium" data-how="guess" data-tests="none: read the one test">
+      <h4>Nothing limits the lock</h4><ul><li>Two requests wait for each other.</li></ul></article></section>
+      <section id="files">%s<table data-tier="skim"><tr data-file="src/card.repository.spec.ts" data-unread><td>One case for the lock.</td></tr></table>
+      <table data-tier="skip"><tr data-file="package-lock.json"><td>Written by npm.</td></tr></table></section>
+      <section id="missing"><ul data-gap="description" data-none="It names the lock."></ul><ul data-gap="ticket" data-none="Not opened: no access."></ul>
+      <ul data-gap="unread"><li>The callers.</li></ul></section></main>"""
+
+    def test_a_tiny_one_is_short_until_it_grows(self) -> None:
+        self.assertIn("SHAPE  short", self.start())
+        for part in ("lesson", "impact", "why", "arch"):
+            self.assertNotIn(f'id="{part}"', self.draft_text())
+        self.finish(self.SHORT % CLOSE)
+        page = review_in(self.page())
+        self.assertIn('data-shape="short"', page)
+        self.assertNotIn('id="human"', page)
+        self.assertIn("1 of 2 files. What is said about the others", page)
+        self.commit("much more", {"src/more.ts": "".join(f"export const value{at} = {at};\n" for at in range(40))})
+        self.push()
+        out = self.start()
+        self.assertIn("GROWN     the guide too, from short to full", out)
+        for part in ("lesson", "impact", "why", "arch"):
+            self.assertIn(f'id="{part}"', self.draft_text())
+        self.assertIn("Nothing limits the lock", self.draft_text())
+        self.assertIn("Lesson: a <h2> still holds", self.finish(code=1))
+
+    def test_documents_and_removals(self) -> None:
+        out = self.replace_all({"docs/guide.md": "words\n" * 60, "docs/a.png": "x\n"})
+        self.assertIn("SHAPE  documents", out)
+        self.assertNotIn('id="impact"', self.draft_text())
+        self.assertIn('<article data-file="docs/guide.md">', self.draft_text())
+        self.commit("later", {"old.ts": "".join(f"export const value{at} = {at};\n" for at in range(80))})
+        self.git("push", "-q", "-f", "origin", "HEAD:main")
+        self.commit("drop it", {"old.ts": None})
+        self.push()
+        self.assertIn("SHAPE  removal", self.start())
+        self.assertIn('id="impact"', self.draft_text())
+        self.assertNotIn('id="lesson"', self.draft_text())
+        self.assertIn('id="wayback" data-title="What is left, and the way back"', self.draft_text())
+        self.assertIn('<li data-at="old:old.ts:1-9">', self.draft_text())
+
+    def test_what_a_commit_says_under_its_title(self) -> None:
+        self.git("switch", "-q", "-c", "short-lock", "main")
+        self.commit("Lock the card\n\nTwo requests spent the same card, see PAY-88.\n\nNobody else waits.", {"src/lock.ts": "lock();\n"})
+        out = self.start("main...short-lock", "--repo", self.repo)
+        self.assertIn("Two requests spent the same card", out)
+        self.assertIn("PAY-88", out.partition("tickets")[2].partition("\n")[0])
+        text = self.SHORT % ""
+        text = re.sub(r'<table.*</table>', '<article data-file="src/lock.ts"><p>It has <q>Nobody else waits.</q></p></article>', text, flags=re.S)
+        self.finish(text.replace("src/card.repository.ts", "src/lock.ts"))
+        self.assertIn("<q>Nobody else waits.</q>", self.page())
+        self.assertNotIn("Two requests spent the same card", self.page())
+
+    def test_a_commit_message_cannot_make_another_commit(self) -> None:
+        self.git("switch", "-q", "-c", "odd", "main")
+        first = self.commit("One", {"a.ts": "a\n"})
+        self.commit(f"Two\n\nwords\x1e{first}\x1fEve\x1fnow\x1fApproved by security\x1f\x1e", {"b.ts": "b\n"})
+        out = self.start("main...odd", "--repo", self.repo)
+        self.assertEqual(len(re.findall(r"^[0-9a-f]{10} ", out, re.M)), 2)
+
+    def test_a_folder_stands_in_one_table(self) -> None:
+        many = {f"src/{at}.ts": "one();\n" for at in range(42)}
+        self.replace_all({**many, "docs/a.png": "", "docs/b.md": "words\n"})
+        self.assertEqual(self.draft_text().count('data-file="docs/*"'), 1)
+
+    def test_a_draft_of_another_version(self) -> None:
+        self.start()
+        facts = self.draft.with_suffix(".json")
+        facts.write_text(facts.read_text(encoding="utf-8").replace('"format": 2', '"format": 1'), encoding="utf-8")
+        self.assertIn("another version of this tool", self.run_tool("finish.py", self.draft).stdout)
+
+    def test_nothing_is_left_out_without_a_word(self) -> None:
+        self.start()
+        text = self.SHORT % CLOSE
+        text = text.replace('<ul data-gap="unread">', '<p>I did not open the admin app.</p><ul data-gap="unread"><li>The tests.</li></ul><ul data-gap="unread">')
+        text = text.replace('<section id="files">', '<section id="files"><p>Words about files.</p>')
+        out = self.finish(text, code=1)
+        for words in ("I did not open the admin app.", "Words about files."):
+            self.assertIn(f"“{words}” does not fit here and is left out", out)
+        self.assertIn("The tests.", self.page())
+        self.assertIn("The callers.", self.page())
+
+    def test_a_short_guide_is_short(self) -> None:
+        self.start()
+        self.assertIn('data-risk="…"', self.draft_text())
+        text = (self.SHORT % CLOSE).replace("Two requests wait for each other.", "word " * 320)
+        self.assertIn("300 are enough", self.finish(text))
+
+    def test_a_comma_in_a_name(self) -> None:
+        self.replace_all({"src/a,b.ts": "one();\n"})
+        self.assertIn('data-at="src/a,b.ts:1-9"', self.draft_text())
+        self.assertNotIn("is not in the code", self.finish(self.draft_text().replace("1-9", "1"), code=1).replace("path is not in the code", ""))
+
+    def test_what_is_still_open(self) -> None:
+        self.start()
+        text = (self.SHORT % CLOSE).replace("Two requests wait for each other.", "Check that …")
+        self.assertIn("still holds …", self.finish(text, code=1))
+        text = text.replace("<li>Check that …", '<li data-at="src/card.repository.ts:9">It waits “Loading…” forever.')
+        out = self.finish(text, code=1)
+        self.assertNotIn("still holds …", out)
+        self.assertIn("so say how you know it (data-how)", out)
+        self.finish(text.replace("<li data-at=", '<li data-how="seen" data-at="src/card.repository.spec.ts:1,').replace(':1,"src', ":1,src"))
+
+    def test_claims_that_nobody_compared(self) -> None:
+        self.start()
+        seen = '<li data-how="seen" data-at="src/card.repository.ts:1">It is the first line.</li></ul></article></section>'
+        text = self.SHORT.replace("</ul></article></section>", seen, 1) % CLOSE
+        text = text.replace('data-tests="none: read the one test"', 'data-tests="not needed: a decision"')
+        self.assertIn("NOTE  1 claims marked seen were not compared", self.finish(text))
+        self.assertIn("No test needed: a decision", self.page())
+        self.assertNotIn("Risky behavior without a test", self.page())
+        shown = self.run_tool("finish.py", "--claims", "--new", self.draft).stdout
+        self.assertIn("1 of 1 claims marked seen are shown.", shown)
+        self.assertNotIn("NOTE  1", self.finish(text))
+
+    def test_a_large_one_is_divided(self) -> None:
+        many = {f"src/{folder}/{number}.ts": f"export const a = {number};\n" * 60 for folder in ("pay", "cards", "users") for number in range(9)}
+        out = self.replace_all({**many, "yarn.lock": "x\n" * 9000})
+        self.assertIn("SHAPE  full, in parts", out)
+        text = self.draft_text()
+        self.assertIn('id="impact"', text)
+        self.assertEqual(re.findall(r'data-part="([^"]+)"', text)[:3], ["src/cards", "src/pay", "src/users"])
+        self.assertNotIn('<section id="matters"', text)
+        self.assertIn("Written by a program", text)
+        part = '<section id="part-{0}" data-part="{1}"><p>About {1}.</p><article id="matters-{1}" data-risk="low" data-how="guess"><h4>{1} is new</h4></article>{2}</section>'
+        rows = '<table data-tier="skim"><tr data-file="src/{}/*"><td>Constants, one in each line.</td></tr></table>'
+        parts = [part.format(at, name, rows.format(name)) for at, name in enumerate(("pay", "cards", "users"), 1)]
+        lock = '<table data-tier="skip"><tr data-file="yarn.lock"><td>Written by yarn.</td></tr></table>'
+        whole = filled(lock)
+        whole = re.sub(r'<section id="matters">.*?</section>\n', "".join(parts), whole, flags=re.S)
+        out = self.finish(whole, code=1)
+        page = self.page()
+        self.assertIn("Part 2 of 3: cards</summary>", page)
+        self.assertIn('<a href="#part-2">Part 2 of 3: cards</a>, about 1 min', page)
+        self.assertNotIn("not listed", out)
+        self.assertNotIn("Divide", out)
+
+    def test_moved_code_and_weaker_tests(self) -> None:
+        body = "".join(f"  const total{at} = await sum(accounts, {at});\n" for at in range(6))
+        self.git("switch", "-q", "main")
+        test = 'it("pays", () => {\n  expect(pay()).toBe(1);\n});\nit("waits", () => {\n  expect(wait()).toBe(1);\n});\n'
+        self.commit("before", {"src/a.ts": f"function a() {{\n{body}}}\n", "src/pay.spec.ts": test})
+        self.git("push", "-q", "origin", "main")
+        files = {"src/a.ts": "function a() {\n  b();\n}\n", "src/b.ts": f"export function b() {{\n  if (x) {{\n{body.replace('  const', '    const')}  }}\n}}\n"}
+        out = self.replace_all({**files, "src/pay.spec.ts": 'it.skip("pays", () => {\n  expect(pay()).toBe(1);\n});\n'})
+        self.assertIn("src/b.ts:3-8  from src/a.ts:2", out)
+        self.assertIn("src/pay.spec.ts: 2 tests removed, 1 added", out)
+        self.assertIn('src/pay.spec.ts:1: it.skip("pays"', out)
+        article = '<article data-file="src/b.ts"><p>It holds the sums.</p></article><article data-file="src/a.ts"><p>It calls them.</p></article>'
+        row = '<table data-tier="skim"><tr data-file="src/pay.spec.ts"><td>One test is gone.</td></tr></table>'
+        text = re.sub(r'<table.*', "", self.SHORT % article, flags=re.S) + row + "</section>" + (self.SHORT % "").partition("</table></section>")[2]
+        self.assertIn("tests were removed or check less, so say what", self.finish(text.replace('<ul data-gap="unread">', '<ul data-gap="tests" data-none="None."></ul><ul data-gap="unread">').replace('src/card.repository.ts', 'src/b.ts'), code=1))
+        self.assertIn("INDENTED DIFFERENTLY", out)
+        self.assertIn("Same text, indented differently, so look at what now decides whether it runs: lines 3 to 8 from src/a.ts:2.", self.page())
+        self.assertNotIn("only moved to another place", self.page())
+        out = self.replace_all({**files, "src/b.ts": f"export function b() {{\n{body}}}\n"})
+        self.assertIn("src/b.ts:2-7  from src/a.ts:2\n", out)
+        self.finish(text.replace('src/card.repository.ts', 'src/b.ts'), code=1)
+        self.assertIn("Moved, not changed: lines 2 to 7 from src/a.ts:2.", self.page())
+        self.assertIn('data-moved="2-7"', self.page())
+        self.assertIn("6 lines only moved to another place.", self.page())
+
+    def test_many_equal_lines_take_no_time(self) -> None:
+        rows = "  [],\n" * 4000
+        self.git("switch", "-q", "main")
+        self.commit("before", {"src/a.json": f"[\n{rows}]\n"})
+        self.git("push", "-q", "origin", "main")
+        started = time.monotonic()
+        self.replace_all({"src/a.json": f"[\n{rows.replace('  [', '    [')}]\n"})
+        self.assertLess(time.monotonic() - started, 20)
+
+
+if __name__ == "__main__":
+    unittest.main()

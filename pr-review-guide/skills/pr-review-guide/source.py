@@ -146,6 +146,33 @@ def excerpt(repo: str, base: str, head: str, place: Place, was: str = "") -> tup
     return True, "\n".join([header, *(row.sign + row.text for row in part)])
 
 
+def whole_change(repo: str, base: str, head: str, path: str, was: str = "", most: int = 400) -> tuple[str, int]:
+    """The change to a file as a diff with three lines around each change, and how many lines were left out."""
+    rows = rows_of(repo, base, head, path, was)
+    near = {at + step for at, row in enumerate(rows) if row.sign != " " for step in range(-3, 4)}
+    out: list[str] = []
+    part: list[Row] = []
+    left = 0
+    old = new = 0  # The last line before the part.
+    for at in range(len(rows) + 1):
+        if at in near and at < len(rows):
+            part.append(rows[at])
+            continue
+        if part:
+            olds, news = [r.before for r in part if r.before], [r.after for r in part if r.after]
+            room = max(0, most - len(out))
+            if room:
+                shown = part[:room]
+                header = f"@@ -{olds[0] if olds else old},{sum(r.sign != '+' for r in shown)} +{news[0] if news else new},{sum(r.sign != '-' for r in shown)} @@"
+                out += [header, *(row.sign + row.text for row in shown)]
+            left += max(0, len(part) - room)
+            old, new = (olds or [old])[-1], (news or [new])[-1]
+            part = []
+        if at < len(rows):
+            old, new = rows[at].before or old, rows[at].after or new
+    return "\n".join(out), left
+
+
 def mark(lines: tuple[str, ...], number: int) -> str:
     """A short text for a line and its neighbours, to find the line again in a later version."""
     near = [lines[at - 1].strip() if 0 < at <= len(lines) else "" for at in (number - 1, number, number + 1)]

@@ -1,5 +1,35 @@
 # Changes
 
+## 0.7.0
+
+A guide says first what decides the review, and it is as long as the pull request needs. The first rerun of a
+guide from version 0.6.0 fills in what that version did not tell. Your marks and questions stay.
+
+- **The first screen is enough to begin:** what the pull request does, its size without generated files, the
+  main risk, where to start and how long it takes.
+- **What matters comes before the background,** the highest risks first. A risk is explained once. A link to it from
+  elsewhere opens it right there, and your place on the page stays.
+- **Files to read closely show their code,** with notes on the lines that decide, in the order that explains best.
+  Lines that only moved are marked. Moved lines with another indentation are called out, because a condition around
+  them can be gone.
+- **Risks say which test holds them, or that none does.** Tests that were removed, switched off or check less are listed.
+- **"What is missing" compares the pull request with its description and its ticket,** and says what Claude did not read.
+- **The guide fits the pull request.** Under 20 changed lines it is one page that is read in two minutes. A very large one is
+  divided into parts. Documents and removals get the parts that help there.
+- **A last screen shows what is still open:** risks you did not close, files you did not read, your questions, and a
+  note of your own. The guide never says whether to approve.
+- **The list helps to choose:** pull request, size, highest risk, how far you are, search in any order of words. Hide a
+  guide you are done with. It comes back when what it says changes.
+- **Every page meets WCAG 2.2 AA,** in light and dark, works with the keyboard alone and in a narrow window.
+- The browser's Back, a reload and an update of the guide bring you to the same lines, not to the top.
+- A pull request of 300 files is read in 11 seconds instead of 38.
+
+What a guide costs: about 103,000 tokens and a minute and a half for a pull request with 9 changed lines (three runs), instead of
+150,000 and five minutes with version 0.1.0 (one run). For one with 26 files it is more than before: about 179,000 to write
+(three runs) and 134,000 for the second reader (one run), instead of 133,000 in all. The second reader is worth it: it
+corrected 7 statements in that guide, and 18 in one about 78 files. After that, another reader found none of the 41
+"seen in the code" claims of the larger one false.
+
 ## 0.6.0
 
 You can see what to trust in a guide, and come back to it after new commits. The first rerun of a guide

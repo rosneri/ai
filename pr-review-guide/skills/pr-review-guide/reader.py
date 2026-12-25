@@ -37,7 +37,7 @@ def file_for(guide: Path, page: str) -> Path:
 
 
 def empty() -> dict:
-    return {"format": FORMAT, "read": {}, "questions": [], "gone": [], "place": ""}
+    return {"format": FORMAT, "read": {}, "closed": {}, "questions": [], "gone": [], "place": "", "note": "", "hidden": ""}
 
 
 def load(file: Path) -> dict:
@@ -73,17 +73,23 @@ def change(saved: dict, step: dict) -> None:
     """One change by the reader. Each names only what it touches, so two open pages do not undo each other."""
     what = step.get("do")
     questions = saved["questions"]
-    if what == "read":
+    if what in ("read", "close"):  # A closed risk is open again when its text changes.
+        kept = saved["read" if what == "read" else "closed"]
         items = step.get("items")
         if not isinstance(items, dict):
             raise NotSaved("This change is not one that a guide makes")
         for name, mark in items.items():
             # Another tab can still show an earlier version, so an item keeps the marks of a few.
-            marks = [one for one in saved["read"].get(text_of(name), "").split() if one != text_of(mark, 100)]
-            saved["read"][name] = " ".join([*marks, mark][-VERSIONS:])
+            marks = [one for one in kept.get(text_of(name), "").split() if one != text_of(mark, 100)]
+            kept[name] = " ".join([*marks, mark][-VERSIONS:])
     elif what == "unread":
         for name in step.get("items") or []:
             saved["read"].pop(text_of(name), None)
+    elif what == "open":
+        for name in step.get("items") or []:
+            saved["closed"].pop(text_of(name), None)
+    elif what == "note":
+        saved["note"] = text_of(step.get("note"), 200_000)
     elif what == "ask":  # A new question, or a changed one.
         question = question_of(step.get("question"))
         at = next((at for at, one in enumerate(questions) if one["id"] == question["id"]), None)
@@ -100,6 +106,8 @@ def change(saved: dict, step: dict) -> None:
         name = text_of(step.get("id"))
         saved["questions"] = [one for one in questions if one["id"] != name]
         saved["gone"] = [*(one for one in saved["gone"] if one != name), name]
+    elif what == "hide":  # From the list. Holds the version of the guide that is hidden.
+        saved["hidden"] = text_of(step.get("version"), 100)
     elif what == "place":
         saved["place"] = text_of(step.get("place"))
     else:

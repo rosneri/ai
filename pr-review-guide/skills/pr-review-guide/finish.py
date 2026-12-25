@@ -23,10 +23,12 @@ from pathlib import Path
 
 import draft as drafts
 import drawing
+import first
 import record
 import tree
-from content import Builder, Code, Review, digest, places_of, squeeze
+from content import SECTIONS, Builder, Code, Review, digest, places_of, squeeze
 from opening import editor_here
+from facts import FORMAT
 from guides import read_whole, tool_version, write_whole
 from page import place_libraries, template
 from protect import hide_secrets
@@ -41,10 +43,9 @@ def built(facts: dict, text: str) -> tuple[Review, Code]:
     builder = Builder(facts, code, facts["before"])
     review = builder.build(text)
     names = {item.id for item in review.items}
-    paths = {file["path"] for file in facts["files"]}
     for name, old in facts["before"].items():
-        gone = old["section"] == "files" and old["title"] not in paths
-        if name not in names and not gone and not old["settled"]:
+        # The other parts can be told anew. An item that is not there any more must have been settled.
+        if name not in names and old["section"] in ("matters", "risks") and name not in SECTIONS and not old["settled"]:
             review.problems.append(f"“{old['title']}” ({name}) was in the guide and is not in the draft. Keep it, with data-settled when it is done")
     return review, code
 
@@ -54,7 +55,7 @@ def with_ids(text: str, review: Review) -> str:
     root, _problems = tree.read(text)
     nodes = list(root.walk())
     for item in review.items:
-        if item.section != "files" and item.origin >= 0:
+        if item.section not in ("files", "tldr") and item.origin >= 0:
             nodes[item.origin].attrs["id"] = item.id
     return tree.write(root)
 
@@ -105,14 +106,18 @@ def finish(facts: dict, text: str) -> tuple[Path, list[str], str]:
         "folder": facts["folder"],
         "editor": editor_here() or facts["old"].get("editor", ""),
         "about": drafts.about(facts),
-        "commits": facts["commits"],
+        "commits": [{**one, "body": ""} for one in facts["commits"]],
         "comments": {one["id"]: one["when"] for one in facts["comments"]},
         "files": facts["files"],
+        "size": first.counted(facts),
+        "shape": facts["shape"],
+        "parts": facts["parts"],
         "history": [*history, {"when": now, "head": facts["head"], "commits": len(facts["since"])}],
         "items": {
             item.id: {
                 "section": item.section,
                 "title": item.title,
+                "risk": item.risk,
                 "hash": item.hash,
                 "news": item.news,
                 "lines": item.lines,
@@ -176,6 +181,7 @@ def report(path: Path, problems: list[str], drawn: str) -> None:
     print(f"{'GUIDE' if problems else 'COMPLETE'}   {path}")
 
 
+SHORT_WORDS = 300
 # Words that make a claim larger than the lines it names. Most wrong claims had one of them.
 LARGE = re.compile(
     r"\b(?:each|every|all|any|always|only|both|in any case|not|never|nothing|nobody|no longer|now|newly|becomes?|"
@@ -184,12 +190,14 @@ LARGE = re.compile(
 )
 
 
-def claims(facts: dict, text: str) -> list[str]:
-    """Each claim that is seen in the code, and the lines that must show it."""
+def claims(facts: dict, text: str, lost: bool = True) -> list[str]:
+    """Each claim that is seen in the code, and the lines that must show it. Without lost, only those with their old code."""
     root, _problems = tree.read(text)
     code = Code(facts)
     out = []
     for node in (one for one in root.walk() if one.get("data-how") == "seen"):
+        if not lost and any(one.get("data-lost") for one in node.walk()):
+            continue
         if node.tag == "article":
             title = node.first("h4") or node
             under = [one for one in node.walk() if one.tag == "li" and not one.get("data-how")]
@@ -228,9 +236,14 @@ def shown_claims(facts: dict, text: str, memory: Path, only_new: bool) -> str:
     names = [digest(one) for one in every]
     memory.write_text("\n".join(names), encoding="utf-8")
     rows = [f"{number}. {one.strip()}" for number, (one, name) in enumerate(zip(every, names), 1) if name not in before]
-    if not every:
-        return "No claim is marked seen."
-    return "\n\n".join([*rows, f"{len(rows)} of {len(every)} claims shown."])
+    count = f"{len(rows)} of {len(every)} claims marked seen are shown." if every else "No claim is marked seen."
+    return "\n\n".join([*rows, f"{count} Read the text without that mark in the draft itself."])
+
+
+def not_shown(facts: dict, text: str, memory: Path) -> int:
+    """How many claims nobody looked at next to their lines."""
+    before = set(memory.read_text(encoding="utf-8").split()) if memory.is_file() else set()
+    return sum(digest(one) not in before for one in claims(facts, text))
 
 
 def main() -> int:
@@ -244,15 +257,23 @@ def main() -> int:
         text = args.draft.read_text(encoding="utf-8")
     except OSError as err:
         ap.error(f"{err.filename} is not there. Run start.py first")
+    if facts.get("format") != FORMAT:
+        print("This draft was started with another version of this tool. Run start.py again and copy the text into the new draft.")
+        return 3
     if args.claims:
         print(shown_claims(facts, text, args.draft.with_suffix(".shown"), args.new))
         return 0
     path, problems, drawn = finish(facts, text)
     report(path, problems, drawn)
+    unseen = not_shown(facts, text, args.draft.with_suffix(".shown"))
+    if unseen:
+        print(f"NOTE  {unseen} claims marked seen were not compared with their lines yet: finish.py --claims --new {args.draft}")
+    words = len(squeeze(tree.read(text)[0].text()).split())
+    if facts["shape"] == "short" and words > SHORT_WORDS:
+        print(f"NOTE  This short guide has {words} words of yours, tables and details included. {SHORT_WORDS} are enough")
+    args.draft.with_suffix(".done").write_text(digest(text), encoding="utf-8")  # The guide holds this text now.
     if problems:
         print(f"\nCorrect {args.draft} and run this again.")
-    else:
-        args.draft.with_suffix(".done").touch()
     return 1 if problems else 0
 
 

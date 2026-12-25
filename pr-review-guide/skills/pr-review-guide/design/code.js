@@ -1,6 +1,6 @@
 // Code: colors, copy buttons, and diffs that show one or two columns.
 (() => {
-  const { main, all, make, button, store, copy, isDark, library } = window.prg;
+  const { main, all, make, button, store, copy, library } = window.prg;
   const VIEW = "prg-diff";
   const HEADER = /^(diff --git|index |--- |\+\+\+ |new file|deleted file|similarity|rename )/;
   const toggleAll = document.getElementById("diffview");
@@ -63,9 +63,38 @@
     );
   }
 
+  // Code that is wider than its place can be scrolled with the keyboard too.
+  const watched = new ResizeObserver((entries) => {
+    for (const { target } of entries) {
+      if (target.scrollWidth > target.clientWidth + 1) target.tabIndex = 0;
+      else target.removeAttribute("tabindex");
+    }
+  });
+  const reach = (box, file) => {
+    box.setAttribute("role", "group");
+    box.ariaLabel = `Code${file ? ` of ${file}` : ""}`;
+    watched.observe(box);
+  };
+  for (const { code } of snippets) reach(code.closest("pre"), code.dataset.file);
+
   let ready = false;
   let everywhere = store.get(VIEW) === "split" ? "split" : "unified";
   const columns = (diff) => diff.own || everywhere;
+
+  // Lines that only came from another place are shown quietly. Their numbers stand on the code.
+  function showMoved({ host, pre }) {
+    const blocks = (pre.firstElementChild.dataset.moved || "").split(" ").filter(Boolean);
+    const ranges = blocks.map((block) => block.split("-").map(Number));
+    if (!ranges.length) return;
+    for (const number of all(
+      ".line-num2, .d2h-file-side-diff:last-child .d2h-code-side-linenumber",
+      host,
+    )) {
+      const at = Number(number.textContent);
+      if (at && ranges.some(([first, last]) => at >= first && at <= last))
+        number.closest("tr").classList.add("moved");
+    }
+  }
 
   function draw(diff, paper = false) {
     if (!ready) return;
@@ -79,10 +108,13 @@
         outputFormat: view === "split" ? "side-by-side" : "line-by-line",
         matching: "lines",
         highlight: Boolean(window.hljs),
-        colorScheme: isDark() && !paper ? "dark" : "light",
+        colorScheme: "light", // The colors come from colors.css, in both themes.
       },
       window.hljs,
     ).draw();
+    showMoved(diff);
+    const { file } = diff.pre.firstElementChild.dataset;
+    for (const box of all(".d2h-file-diff, .d2h-file-side-diff", diff.host)) reach(box, file);
     diff.host.hidden = false;
     diff.pre.hidden = true;
     diff.toggle.hidden = false;
@@ -101,7 +133,6 @@
     for (const diff of diffs) diff.own = "";
     drawAll();
   };
-  document.addEventListener("prg-theme", () => drawAll());
   document.addEventListener("prg-paper", (event) => drawAll(event.detail));
 
   async function start() {
@@ -124,7 +155,8 @@
     if (code.closest("pre")) continue;
     const parts = code.textContent
       .split(/(?<=[._:/])/)
-      .flatMap((part) => (part.length > 16 ? part.split(/(?<=[a-z0-9])(?=[A-Z])/) : [part]));
+      .flatMap((part) => (part.length > 16 ? part.split(/(?<=[a-z0-9])(?=[A-Z])/) : [part]))
+      .flatMap((part) => part.match(/[^]{1,24}/g) || []);
     code.replaceChildren(...parts.flatMap((part, at) => (at ? [make("wbr"), part] : [part])));
   }
 })();

@@ -7,10 +7,13 @@
   </head>
   <body>
     <div class="layout">
-      <aside>
-        <strong>Review guide</strong>
+      <aside aria-label="Guide">
+        <nav id="views" aria-label="Ways to read"></nav>
+        <button type="button" id="tocfold" aria-expanded="false" aria-controls="toc tools">
+          Menu
+        </button>
         <nav id="toc" aria-label="Contents"></nav>
-        <div class="tools">
+        <div class="tools" id="tools">
           <button type="button" id="askopen">
             Questions <span class="badge" id="askbadge">0</span>
           </button>
@@ -19,6 +22,7 @@
           <button type="button" id="fold" class="in-detailed">Fold all</button>
           <button type="button" id="focusbtn" class="in-detailed">Focus mode</button>
           <button type="button" id="print">Print</button>
+          <button type="button" id="keys">Keys</button>
           <small id="toolversion"></small>
         </div>
       </aside>

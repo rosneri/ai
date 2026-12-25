@@ -57,11 +57,11 @@
 
   // Whether a reload would lose text the reader typed.
   function typing() {
-    return Array.from(document.querySelectorAll("textarea, [contenteditable=true]")).some(
-      function (field) {
-        return field.getClientRects().length && (field.value || field.textContent || "").trim();
-      },
-    );
+    return Array.from(
+      document.querySelectorAll("textarea:not([data-kept]), [contenteditable=true]"),
+    ).some(function (field) {
+      return field.getClientRects().length && (field.value || field.textContent || "").trim();
+    });
   }
 
   function showStopped() {

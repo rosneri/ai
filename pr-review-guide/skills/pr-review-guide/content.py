@@ -11,36 +11,48 @@ import hashlib
 import re
 from collections import Counter
 from dataclasses import dataclass, field
-from typing import Iterable
+from typing import Callable, Iterable
 from urllib.parse import quote
 
+import first
 import tree
-from source import NoCode, Place, excerpt, file_lines, git, mark
+from first import lines_of, minutes, some
+from shape import NEEDS
+from source import NoCode, Place, excerpt, file_lines, git, mark, whole_change
 from tree import Node
 
 WALKS = {"lesson": "Lesson", "story": "Story", "technical": "Technical"}
-# In the order on the page.
+# In the order on the page: what to judge first, the background after it.
 SECTIONS = {
-    "tldr": "TL;DR",
+    "matters": "What matters",
+    "files": "The files, in reading order",
+    "impact": "Change impact and risk",
+    "risks": "Risks and open questions",
+    "rcomments": "Reviewer comments",
+    "suggestions": "Suggestions",
+    "missing": "What is missing",
     "why": "Why this task",
     "journey": "Journey",
-    "impact": "Change impact and risk",
-    "matters": "What matters",
-    "files": "Where to spend your attention",
     "arch": "Architecture",
     "data": "Data and domain model",
     "modules": "Modules involved",
     "api": "API and settings",
-    "risks": "Risks and open questions",
-    "rcomments": "Reviewer comments",
-    "suggestions": "Suggestions",
-    "notread": "Not read",
+}
+BACKGROUND = ("why", "journey", "arch", "data", "modules", "api")
+FIRST = "First screen"
+# What can be missing, in the order on the page.
+GAPS = {
+    "description": "Where the description and the code differ",
+    "ticket": "Asked for and not done",
+    "tests": "Tests that were removed, check less or will fail",
+    "unread": "Not checked",
 }
 TIERS = {
-    "close": ("Read closely", ["File", "Why", "Look for"]),
-    "skim": ("Skim", ["File", "Why it is low risk"]),
+    "close": ("Read closely, in this order", []),
+    "skim": ("Skim", ["File", "What is in it"]),
     "skip": ("Safe to skip", ["File", "Why it is safe"]),
 }
+COMMA = re.compile(r",\s+|(?<=\d),(?=[^,\s]+:\d)")  # A file name can have one too.
 RISKS = {"high": "High", "medium": "Medium", "low": "Low", "info": "Info"}
 HOW = {
     "said": "The author says so",
@@ -149,6 +161,7 @@ class Item:
     section: str
     title: str
     hash: str
+    risk: str
     news: str  # new, changed or settled since an earlier version. Empty when it is as it was
     lines: list[str]  # a mark for each bullet, to show which ones changed
     settled: str
@@ -171,6 +184,14 @@ def file_ids(paths: Iterable[str]) -> dict[str, str]:
     return {path: f"{name[:150]}-{digest(path)[:6]}" if path in unclear else name for path, name in names.items()}
 
 
+# A reason that says nothing about the file.
+VAGUE = re.compile(
+    r"(?:(?:it is |this is |a |only |just |very |low|no|small|simple|trivial|minor|safe|boring|boilerplate|wiring|plumbing|"
+    r"config|settings|tests?|docs?|documentation|risk|changes?|updates?|code|and)[\s,.;-]*)+",
+    re.I,
+)
+
+
 def matches(pattern: str, path: str) -> bool:
     """A pattern of the file tables. Only * and ? are signs: "app/[id]/*" is a folder with that name."""
     signs = {"*": ".*", "?": "."}
@@ -185,7 +206,7 @@ def weight(pattern: str) -> int:
 def places_of(node: Node) -> list[Place]:
     """The places that data-at names, with a comma between them."""
     old = node.get("data-side") == "old"
-    return [Place.read(one, old) for one in node.get("data-at").split(", ") if one.strip()]
+    return [Place.read(one, old) for one in COMMA.split(node.get("data-at")) if one.strip()]
 
 
 def raw(child: tree.Child) -> str:
@@ -211,6 +232,12 @@ class Builder:
         self.reserved: set[str] = set()  # given in the draft
         self.changed: str | None = None
         self.where = ""
+        self.owner: dict[str, str] = {}  # the row or article of each file
+        self.named: set[str] = set()
+        self.closely = 0
+        self.unread: list[str] = []  # files that Claude did not read
+        self.untested: list[tuple[str, Node]] = []
+        self.explained: dict[str, Node] = {}  # items by their address
 
     def problem(self, text: str) -> None:
         self.problems.append(f"{self.where}: {text}" if self.where else text)
@@ -246,6 +273,7 @@ class Builder:
         return squeeze(tree.write(plain))
 
     def item(self, section: str, title: str, node: Node, source: str, origin: Node, fixed: str = "") -> None:
+        """Give a part its address, and say whether it is new."""
         title = squeeze(title)
         given = origin.get("id")
         if given and not any(given.startswith(f"{one}-") for one in (section, *SECTIONS)):
@@ -275,7 +303,8 @@ class Builder:
         node.attrs.update({"id": name, "data-hash": source})
         if news:
             node.attrs["data-news"] = news
-        self.items.append(Item(name, section, title, source, news, lines, settled, self.origins[id(origin)]))
+        risk = "" if origin.get("data-item") else node.get("data-risk")  # Told once, by the item itself.
+        self.items.append(Item(name, section, title, source, risk, news, lines, settled, self.origins[id(origin)]))
 
     # Code and links.
     def link(self, place: Place, text: str = "", kind: str = "file") -> Node:
@@ -308,7 +337,23 @@ class Builder:
         if place.old:
             attrs["data-side"] = "old"
         # The page adds the link to the first line under the code.
-        return Node("div", {"class": "snipwrap"}, Node("pre", attrs, code), self.link(place))
+        return Node("div", {"class": "snipwrap"}, Node("pre", attrs, code), self.link(place), *self.moved(code, place))
+
+    def moved(self, code: Node, place: Place) -> list[Node]:
+        """Which of these lines only came from another place. The page also shows it on the lines."""
+        last = place.last or 10**9
+        blocks = [one for one in self.facts.get("moves", []) if one["path"] == place.path and not place.old]
+        blocks = [one for one in blocks if one["first"] <= last and one["last"] >= place.first]
+        if not blocks:
+            return []
+        same = [one for one in blocks if not one.get("indented")]
+        if same:
+            code.attrs["data-moved"] = " ".join(f"{one['first']}-{one['last']}" for one in same)
+        notes = []
+        for these, words in ((same, "Moved, not changed: lines"), ([one for one in blocks if one.get("indented")], "Same text, indented differently, so look at what now decides whether it runs: lines")):
+            said = "; ".join(f"{one['first']} to {one['last']} from {one['from']}:{one['line']}" for one in these)
+            notes += [Node("p", {"class": "note"}, f"{words} {said}.")] if these else []
+        return notes
 
     def dress(self, node: Node) -> tree.Child | list[tree.Child]:
         """One node of the short form, as the page shows it."""
@@ -399,6 +444,8 @@ class Builder:
         basis = Node("p", {"class": "basis"}, sure)
         for place in places:
             basis.add(" ", self.link(place))
+        if section != "rcomments" and section != "suggestions":
+            self.tests(source, risk, basis, words)
         attrs = {"class": "card", "data-risk": risk}
         for name in ("data-settled", "data-node"):
             if source.get(name):
@@ -425,7 +472,31 @@ class Builder:
         if source.get("data-settled"):
             node.children.insert(1, Node("p", {"class": "settled"}, f"Settled: {source.get('data-settled')}"))
         self.item(section, words, node, made, source)
+        self.explained[node.get("id")] = node
         return node
+
+    def tests(self, source: Node, risk: str, basis: Node, title: str) -> None:
+        """Which test holds a risky behavior. The part about what is missing lists the ones without."""
+        said = source.get("data-tests").strip()
+        if not said:
+            if risk in ("high", "medium") and not source.get("data-settled"):
+                self.problem('which test covers it? (data-tests="path:12", or "none: where you looked", or "not needed: why")')
+            return
+        name, colon, reason = said.partition(":")
+        if name.strip().lower() == "not needed" and reason.strip():
+            basis.add(" ", Node("span", {"class": "tests"}, f"No test needed: {reason.strip()}"))
+            return
+        if name.strip().lower() == "none" and colon:
+            basis.add(" ", Node("span", {"class": "tests none"}, f"No test found: {reason.strip() or 'nobody looked'}"))
+            if not source.get("data-settled"):
+                self.untested.append((title, source))
+            return
+        basis.add(" ", Node("span", {"class": "tests"}, "Tested in"))
+        for one in COMMA.split(said):
+            try:
+                basis.add(" ", self.link(Place.read(one)))
+            except NoCode as err:
+                self.problem(f"data-tests: {err}")
 
     def review_button(self, path: str) -> list[Node]:
         return [Node("a", {"class": "btn", "href": f"#{self.file_ids[path]}"}, "Review")] if path in self.file_ids else []
@@ -439,9 +510,19 @@ class Builder:
             cells = row.nodes("td")
             title = squeeze(cells[0].text())
             self.where = f"Change impact, {title}"
-            if len(cells) != 4:
-                self.problem(f"a row has 4 cells (changed, affects, why, what could go wrong), not {len(cells)}")
+            about = row.get("data-item")
+            if len(cells) != (2 if about else 4):
+                wanted = "2 cells (changed, affects)" if about else "4 cells (changed, affects, why, what could go wrong)"
+                self.problem(f"a row has {wanted}, not {len(cells)}")
                 continue
+            if about:
+                known = self.explained.get(about)
+                if known is None:
+                    self.problem(f"data-item names {about}, which is not an item of the guide")
+                    continue
+                row.attrs["data-risk"] = known.get("data-risk")
+                link = Node("a", {"href": f"#{about}"}, "Why, and what could go wrong")
+                cells += [Node("td", {"colspan": "2"}, link)]
             risk = self.risk(row)
             if not row.get("data-how"):
                 self.problem("how sure is it? (data-how: said, seen or guess)")
@@ -466,11 +547,11 @@ class Builder:
                 cells[0],
                 cells[1],
                 Node("td", {}, chip(risk, RISKS[risk]), Node("br"), sure),
-                cells[2],
-                cells[3],
+                *cells[2:],
                 Node("td", {}, go),
             )
             self.item("impact", title, line, made, row)
+            self.explained.setdefault(line.get("id"), line)
             rows.append(line)
         return Node("table", {}, *rows)
 
@@ -488,78 +569,166 @@ class Builder:
             lines.append(Node("div", {"class": "jump", **attrs}, Node("b", {}, squeeze(one.text())), " ", acts))
         return lines
 
-    def files(self, source: Node) -> list[Node]:
-        parts: list[Node] = []
-        named: set[str] = set()
-        patterns = [row.get("data-file") for row in source.walk() if row.get("data-file")]
-        owner = {}  # The most exact pattern that fits has a file. A file with a row of its own is in no pattern.
+    def owners(self, main: Node) -> None:
+        """The most exact pattern that fits has a file. A file with a row of its own is in no pattern."""
+        patterns = [row.get("data-file") for row in main.walk() if row.get("data-file") and row.tag in ("tr", "article")]
         for path in self.code.files:
             fitting = [path] if path in patterns else [one for one in patterns if one not in self.code.files and matches(one, path)]
-            owner[path] = max(fitting, key=weight, default="")
+            self.owner[path] = max(fitting, key=weight, default="")
+
+    def left_out(self, source: Node | None, fits: Callable[[Node], bool]) -> None:
+        """Says what stands where the page has no place for it. Nothing goes without a word."""
+        for one in source.children if source else ():
+            words = squeeze(one if isinstance(one, str) else one.text())
+            if words and (isinstance(one, str) or not fits(one)):
+                self.problem(f"“{words[:60]}” does not fit here and is left out")
+
+    def files(self, source: Node) -> list[Node]:
+        parts: list[Node] = []
+        if source.get("id") == "files":
+            self.left_out(source, lambda one: one.tag == "table" or bool(one.get("data-file")))
+        closely = [one for one in source.nodes("article") if one.get("data-file")]
+        if closely:
+            parts.append(Node("h3", {}, TIERS["close"][0]))
+            parts += filter(None, map(self.close_file, closely))
         for table in source.nodes("table"):
             tier = table.get("data-tier")
             self.where = SECTIONS["files"]
-            if tier not in TIERS:
-                self.problem(f"data-tier is one of {', '.join(TIERS)}, not {tier!r}")
+            if tier not in ("skim", "skip"):
+                self.problem(f"data-tier is skim or skip, not {tier!r}. A file to read closely is an <article data-file>")
                 continue
             title, heads = TIERS[tier]
             rows = [Node("tr", {}, *(Node("th", {}, head) for head in heads))]
             for row in (one for one in table.walk() if one.tag == "tr" and one.nodes("td")):
                 pattern = row.get("data-file")
                 self.where = f"{title}, {pattern or 'a row without a file'}"
-                paths = [path for path, name in owner.items() if name == pattern and path not in named]
+                paths = self.paths_of(pattern)
                 if not paths:
-                    self.problem("data-file names no file of this pull request")
                     continue
-                named.update(paths)
+                if "data-unread" in row.attrs:
+                    self.unread += [path for path in paths if self.code.files[path]["kind"] != "generated"]
+                reason = squeeze(" ".join(cell.text() for cell in row.nodes("td")))
+                if VAGUE.fullmatch(reason):
+                    self.problem(f"“{reason}” is not a reason that a reader can check. Say what the file holds")
                 own = "".join(self.code.files[path]["own"] for path in paths)
                 made = self.mark_of(row, own)
                 tree.change(row, self.dress)
                 if len(row.nodes("td")) != len(heads) - 1:
                     self.problem(f"a row has {len(heads) - 1} cells after the file, not {len(row.nodes('td'))}")
-                first = Node("td", {}, *self.file_cell(pattern, paths))
-                line = Node("tr", {"data-files": str(len(paths))}, first, *row.nodes("td"))
+                cell = Node("td", {}, *self.file_cell(pattern, paths))
+                if "data-unread" in row.attrs:
+                    cell.add(Node("div", {"class": "note"}, "Not read by Claude"))
+                line = Node("tr", {"data-files": str(len(paths))}, cell, *row.nodes("td"))
                 self.item("files", pattern, line, made, row, self.file_ids.get(pattern) or file_ids([pattern])[pattern])
                 rows.append(line)
             if len(rows) > 1:
                 parts += [Node("h3", {}, title), Node("table", {"data-tier": tier}, *rows)]
-        left = [path for path in self.code.files if path not in named]
+        return parts
+
+    def paths_of(self, pattern: str) -> list[str]:
+        """The files of a row. Each file stands in one."""
+        paths = [path for path, name in self.owner.items() if name and name == pattern and path not in self.named]
+        if not paths:
+            self.problem("data-file names no file of this pull request" if pattern not in self.named else "this file stands in two places")
+        self.named.update(paths)
+        return paths
+
+    def all_named(self) -> None:
+        left = [path for path in self.code.files if path not in self.named]
         self.where = SECTIONS["files"]
         if left:
             more = f" and {len(left) - 8} more" if len(left) > 8 else ""
             self.problem(f"not listed: {', '.join(left[:8])}{more}")
-        return parts
+
+    def close_file(self, source: Node) -> Node | None:
+        """A file to read closely: why, then each note above its lines, then the rest of the change."""
+        path = source.get("data-file")
+        self.where = f"Read closely, {path}"
+        if not self.paths_of(path):
+            return None
+        file = self.code.files.get(path)
+        if not file:
+            self.problem("a pattern cannot be read closely. Name one file")
+            return None
+        made = self.mark_of(source, file["own"])
+        self.closely += 1
+        heading = Node("h4", {}, Node("span", {"class": "nth"}, str(self.closely)), " ", *self.file_cell(path, [path]))
+        inside: list[tree.Child] = []
+        shown = 0
+        for child in source.children:
+            if not isinstance(child, Node) or child.tag not in ("ul", "ol"):
+                holder = Node("", {}, child)
+                tree.change(holder, self.dress)
+                inside += holder.children
+                continue
+            notes = Node("ol", {"class": "notes"})
+            for note in child.nodes("li"):
+                places = [] if note.get("data-how") else places_of(note)
+                holder = Node("", {}, note)
+                tree.change(holder, self.dress)
+                self.forget_place(note)
+                for place in places:
+                    note.add(self.snippet(Node("pre", {"data-at": ("old:" if place.old else "") + str(place)})))
+                shown += len(places)
+                notes.add(note)
+            inside.append(notes)
+        if not squeeze(source.text()):
+            self.problem("say why this file decides the pull request, and what to look at")
+        node = Node("div", {"class": "card file", "data-path": path}, heading, *inside, *self.whole(file, shown))
+        self.item("files", path, node, made, source, self.file_ids[path])
+        return node
+
+    def whole(self, file: dict, shown: int) -> list[Node]:
+        """The whole change of a file. Open when nothing of it is shown yet and it is short."""
+        path = file["path"]
+        try:
+            text, left = whole_change(self.facts["folder"], self.facts["start"], self.facts["head"], path, file.get("was", ""))
+        except NoCode:
+            text, left = "", 0
+        if not text or file.get("binary"):
+            return []
+        code = Node("code", {"data-lang": "diff", "data-file": path}, text)
+        wrap = Node("div", {"class": "snipwrap"}, Node("pre", {"class": "snip"}, code), *self.moved(code, Place(path)))
+        if left:
+            wrap.add(Node("p", {"class": "note"}, f"{some(left, 'more line')} of this change on GitHub or in your copy."))
+        lines = file["added"] + file["removed"]
+        attrs = {"class": "more whole"}
+        if not shown and lines <= 60:
+            attrs["open"] = ""
+        return [Node("details", attrs, Node("summary", {}, f"The whole change: {some(lines, 'line')}"), wrap)]
 
     def file_cell(self, pattern: str, paths: list[str]) -> list[tree.Child]:
         def size(path: str) -> Node:
             file = self.code.files[path]
             words = {"added": "new", "deleted": "deleted", "moved": f"moved from {file.get('was')}"}.get(file["state"], "")
             lines = lines_of(file["added"], file["removed"])
-            return Node("div", {"class": "filesize"}, *lines, f" {words}" if words else "")
+            return Node("span", {"class": "filesize"}, *lines, f" {words}" if words else "")
 
         if len(paths) == 1:
             file = self.code.files[paths[0]]
-            return [self.link(Place(paths[0], old=file["state"] == "deleted"), paths[0]), size(paths[0])]
+            return [self.link(Place(paths[0], old=file["state"] == "deleted"), paths[0]), " ", size(paths[0])]
         inner = Node("ul", {"class": "pts"})
         for path in paths:
             gone = self.code.files[path]["state"] == "deleted"
-            inner.add(Node("li", {}, self.link(Place(path, old=gone), path), size(path)))
+            inner.add(Node("li", {}, self.link(Place(path, old=gone), path), " ", size(path)))
         return [Node("details", {"class": "more"}, Node("summary", {}, f"{pattern} ({len(paths)} files)"), inner)]
 
     def section(self, name: str, source: Node | None) -> Node | None:
-        title = SECTIONS.get(name) or (source.get("data-title") if source else "")
+        title = SECTIONS.get(name) or (source.get("data-title") or source.get("data-part") if source else "")
         self.where = title or name
         attrs = {"class": "sec", "id": name, "open": ""}
         around = self.around(source) if source else None
         made = self.mark_of(around) if around else ""
         inside: list[tree.Child] = []
         reason = source.get("data-none") if source else ""
-        if source and not reason and not squeeze(source.text()):
+        if source and not reason and name != "missing" and not squeeze(source.text()):
             source = None
         if name == "suggestions" and not source:
             reason = reason or "Code review not requested."
         if name == "rcomments" and not source and not self.facts["comments"]:
             reason = reason or "No reviewer comments on this pull request."
+        if not source and not reason and name not in NEEDS[self.shape]:
+            return None  # A guide of this shape has it only when Claude finds it worth telling.
         if not source and not reason:
             self.problem("this part is empty. Fill it, or give the reason in data-none")
             inside = [Node("p", {"class": "na"}, "This part is missing.")]
@@ -568,13 +737,18 @@ class Builder:
             inside = [Node("p", {"class": "na"}, reason)]
         elif name == "files":
             inside = list(self.files(source))
+        elif name == "missing":
+            inside = self.missing(source)
+        elif source.get("data-part"):
+            inside = self.part(source)
+            attrs["class"] += " part"
         else:
             inside = self.free_section(name, source)
-        if name == "tldr":
-            inside = [Node("div", {"class": "card tldr"}, *inside), size_card(self.facts)]
         if name == "why":
             inside = [Node("div", {"class": "card why"}, *inside, self.ticket(source))]
         node = Node("details", attrs, Node("summary", {}, title), *inside)
+        if name in BACKGROUND:
+            attrs["data-background"] = ""
         if source and around and (squeeze(around.text()) or reason):
             self.item(name, title, node, made, source, name)
         return node
@@ -582,8 +756,144 @@ class Builder:
     @staticmethod
     def around(source: Node) -> Node:
         """A section without the items in it. Shares its other nodes with the section."""
-        items = ("article", "table") if source.get("id") in ("impact", "files") else ("article",)
+        items = ("article", "table") if source.get("id") in ("impact", "files") or source.get("data-part") else ("article",)
         return Node(source.tag, source.attrs, *(c for c in source.children if isinstance(c, str) or c.tag not in items))
+
+    def part(self, source: Node) -> list[tree.Child]:
+        """One part of a large pull request: what matters in it, then its files."""
+        paths = set()
+        for row in source.walk():
+            if row.get("data-file"):
+                paths |= {path for path, name in self.owner.items() if name == row.get("data-file")}
+        files = [self.code.files[path] for path in paths]
+        size = Node("p", {"class": "partsize"}, f"{some(len(files), 'file')}, ")
+        size.add(*lines_of(sum(file["added"] for file in files), sum(file["removed"] for file in files)), " lines")
+        words = Node("", {}, *(c for c in source.children if isinstance(c, str) or c.tag not in ("article", "table")))
+        tree.change(words, self.dress)
+        articles = [self.article("matters", one) for one in source.nodes("article") if not one.get("data-file")]
+        return [size, *words.children, *articles, *self.files(source)]
+
+    def missing(self, source: Node | None) -> list[tree.Child]:
+        """Where the pull request and what is said about it do not meet, and what nobody looked at."""
+        lists: dict[str, Node] = {}
+        for one in source.nodes("ul") if source else ():
+            first_one = lists.setdefault(one.get("data-gap"), one)
+            if first_one is not one:
+                first_one.add(*one.children)
+        self.left_out(source, lambda one: one.tag == "ul")
+        for name in lists:
+            if name not in GAPS:
+                self.problem(f"data-gap is one of {', '.join(GAPS)}, not {name!r}")
+        out: list[tree.Child] = []
+        for name, title in GAPS.items():
+            self.where = f"{SECTIONS['missing']}, {title}"
+            given = lists.get(name)
+            none = given.get("data-none") if given else ""
+            if name == "ticket" and not self.facts["tickets"] and not (given and given.nodes("li")):
+                none = "No ticket is linked."
+            if name == "description" and not self.facts["description"] and not (given and given.nodes("li")):
+                none = "The pull request has no description."
+            if name == "tests" and none and self.facts.get("weaker"):
+                self.problem(f"tests were removed or check less, so say what: {'; '.join(self.facts['weaker'][:6])}")
+            if name == "tests" and not self.facts.get("weaker") and not (given and given.nodes("li")):
+                none = none or "No test was removed, and none is switched off."
+            out.append(Node("h3", {}, title))
+            if none or not given or not given.nodes("li"):
+                if not none:
+                    self.problem("nothing is said. Fill it, or give the reason in data-none")
+                out.append(Node("p", {"class": "na"}, none or "Nothing is said about this."))
+                continue
+            holder = Node("", {}, given)
+            tree.change(holder, self.dress)
+            out += holder.children
+        untested = [(title, self.explained_at(origin)) for title, origin in self.untested]
+        if untested:
+            rows = [Node("li", {}, Node("a", {"href": f"#{at}"}, title)) for title, at in untested]
+            out[4:4] = [Node("h3", {}, "Risky behavior without a test"), Node("ul", {"class": "pts"}, *rows)]
+        self.where = SECTIONS["missing"]
+        return out
+
+    def explained_at(self, origin: Node) -> str:
+        """The address of the item that was made from a part of the draft."""
+        at = self.origins[id(origin)]
+        return next((item.id for item in self.items if item.origin == at), "")
+
+    def first_screen(self, source: Node | None, made: dict[str, Node], walks: list[Node]) -> Node:
+        """What a reader has to know before anything else."""
+        self.where = FIRST
+        lines = source.nodes("p") if source else []
+        what = next((one for one in lines if not {"data-item", "data-file"} & set(one.attrs)), None)
+        risk = next((one for one in lines if "data-item" in one.attrs), None)
+        begin = next((one for one in lines if "data-file" in one.attrs), None)
+        self.left_out(source, lambda one: any(one is used for used in (what, risk, begin)))
+        rows: list[tuple[str, list[tree.Child]]] = []
+        if what is None or not squeeze(what.text()):
+            self.problem("say in the first <p> what the pull request does")
+        else:
+            if len(what.text().split()) > 60:
+                self.problem(f"what it does has {len(what.text().split())} words. Say it in 60 at most")
+            tree.change(what, self.dress)
+            rows.append(("What it does", what.children))
+        rows.append(("Size", first.size(self.facts)))
+        rows.append(("Main risk", self.main_risk(risk)))
+        if begin is None or begin.get("data-file") not in self.code.files:
+            self.problem("say where to start: <p data-file=\"path\"> with a file of this pull request")
+        else:
+            tree.change(begin, self.dress)
+            path = begin.get("data-file")
+            place = Node("a", {"href": f"#{self.file_ids[self.owner[path]] if self.owner[path] in self.file_ids else file_ids([self.owner[path]])[self.owner[path]]}"}, path)
+            rows.append(("Start with", [place, ". ", *begin.children]))
+        parts = [node for node in made.values() if "part" in node.classes()]
+        if parts:
+            links = Node("ol", {"class": "parts"})
+            for node in parts:
+                name = squeeze(node.nodes("summary")[0].text())
+                links.add(Node("li", {}, Node("a", {"href": f"#{node.get('id')}"}, name), f", about {minutes(node)} min"))
+            rows.append(("Parts", [links]))
+        read = [node for name, node in made.items() if name not in BACKGROUND and "data-na" not in node.attrs]
+        self.minutes = minutes(*read)
+        time = f"About {some(self.minutes, 'minute')}"
+        if walks:
+            each = sorted({minutes(walk) for walk in walks})
+            names = [WALKS[walk.get("id")] for walk in walks]
+            many = len(names) > 1
+            time += f" for Detailed. {' and '.join([', '.join(names[:-1]), names[-1]] if many else names)} take{'' if many else 's'} "
+            time += f"{' to '.join(map(str, dict.fromkeys([each[0], each[-1]])))} minute{'' if each[-1] == 1 else 's'}{' each' if many else ''}"
+        files = [file for file in self.code.files.values() if file["kind"] != "generated"]
+        rows.append(("Reading time", [f"{time}. {self.closely} of {some(len(files), 'file')} need{'s' if self.closely == 1 else ''} close reading."]))
+        if self.unread:
+            read_by = f"{first.number(len(files) - len(self.unread))} of {some(len(files), 'file')}. What is said about the others rests on their names and sizes."
+            rows.append(("Read by Claude", [read_by]))
+        screen = first.screen(rows)
+        if source:
+            self.item("tldr", FIRST, screen, self.start_mark, source, "start")
+        return screen
+
+    def main_risk(self, said: Node | None) -> list[tree.Child]:
+        """One sentence for the worst thing that can happen, as certain as the item that explains it."""
+        order = list(RISKS)
+        open_ones = [item for item in self.items if item.section in ("matters", "risks", "impact") and item.risk and not item.settled]
+        worst = min((order.index(item.risk) for item in open_ones), default=len(order))
+        if said is None or not squeeze(said.text()):
+            self.problem('say the main risk: <p data-item="ADDRESS OF THE ITEM">')
+            return ["Not said."]
+        tree.change(said, self.dress)
+        about = said.get("data-item")
+        if about == "none":
+            if worst <= order.index("medium"):
+                self.problem("an item has a risk of medium or higher, so the main risk is not none")
+            return [chip("low", RISKS["low"]), " ", *said.children]
+        node = self.explained.get(about)
+        if node is None:
+            self.problem(f"the main risk names {about or 'no item'}, which is not an item of the guide (data-item)")
+            return list(said.children)
+        level = node.get("data-risk")
+        if order.index(level) > worst:
+            self.problem(f"the main risk is {level}, and an item has a higher risk")
+        own = node.nodes("td")[2] if node.tag == "tr" else node  # A cell before it can have marks of its own.
+        sure = next((copy.deepcopy(one) for one in own.walk() if "how" in one.classes()), None)
+        out = [chip(level, RISKS[level]), " ", *said.children, " ", Node("a", {"href": f"#{about}"}, "Why")]
+        return [*out, " ", sure] if sure else out
 
     def free_section(self, name: str, source: Node) -> list[tree.Child]:
         out: list[tree.Child] = []
@@ -616,9 +926,29 @@ class Builder:
             links.append(Node("a", {"href": one}, one) if one.startswith("http") else one)
         return Node("p", {"class": "note"}, *links, f". {read}" if read else "")
 
+    def repeats(self, walks: list[Node]) -> None:
+        """A step that only tells another one again is not worth the reader's time."""
+        seen: list[tuple[str, str, set[str]]] = []
+        for walk in walks:
+            for step in walk.nodes("section"):
+                title = squeeze(step.first("h2").text())
+                name = f"{WALKS[walk.get('id')]}, {title}"
+                self.where = name
+                drawing = "".join(one.text() for one in step.walk() if one.tag == "pre")
+                words = set(re.findall(r"[a-z]{4,}", " ".join(one.text() for one in step.walk() if one.tag == "li").lower()))
+                for other, same, others in seen:
+                    alike = len(words & others) / (len(words | others) or 1)
+                    if drawing and drawing == same:
+                        self.problem(f"shows the same picture as “{other}”. Draw what is new here, or drop the step")
+                    elif min(len(words), len(others)) > 8 and alike > 0.6:
+                        self.problem(f"says the same as “{other}”. Keep one of them")
+                seen.append((name, drawing, words))
+
     def comments(self, source: Node | None) -> None:
         """Every open comment of a person has its item."""
-        known = {one.get("data-comment") for one in source.walk()} if source else set()
+        if source and source.get("data-none"):
+            return  # Claude says why none of them needs an answer.
+        known = {one.get("data-comment") for one in source.walk() if one.get("data-comment")} if source else set()
         self.where = SECTIONS["rcomments"]
         threads = {one["id"]: one for one in self.facts["comments"]}
         for one in threads.values():
@@ -637,31 +967,53 @@ class Builder:
                 self.problem(f"data-at={node.get('data-at')!r} names no place")
                 del node.attrs["data-at"]
         main = root.first("main") or root
+        self.shape = self.facts.get("shape", "full")
+        first_lines = next((node for node in main.nodes("section") if node.get("id") == "tldr"), None)
+        self.start_mark = self.mark_of(first_lines) if first_lines else ""
         self.look_over(main)
         self.file_ids = file_ids(self.code.files)
+        self.owners(main)
         parts = {node.get("id"): node for node in main.nodes("section")}
         for node in main.nodes():
             if node.tag != "section" or not node.get("id"):
                 self.problem(f"<{node.tag}> stands outside the sections and is left out")
-            elif node.get("id") not in WALKS and node.get("id") not in SECTIONS and not node.get("data-title"):
+            elif node.get("id") not in {**WALKS, **SECTIONS, "tldr": ""} and not node.get("data-title") and not node.get("data-part"):
                 self.problem(f"the section {node.get('id')!r} needs a data-title")
         walks = []
         for name in WALKS:
             self.where = WALKS[name]
             if name in parts and parts[name].nodes("section"):
                 walks.append(self.walk(name, parts[name]))
-            else:
+            elif name in NEEDS[self.shape]:
                 self.problem("no steps")
-        out: list[tree.Child] = header(self.facts)
-        if walks:
-            out.append(Node("div", {"id": "human"}, *walks))
-        extras = [name for name in parts if name not in WALKS and name not in SECTIONS]
-        order = [name for name in SECTIONS if name != "notread"] + extras + ["notread"]
+        self.repeats(walks)
+        self.where = ""
+        divided = [name for name, node in parts.items() if node.get("data-part")]
+        if self.facts.get("parts") and not divided:
+            self.problem('this pull request is large now. Divide "matters" and "files" into parts: <section id="part-1" data-part="TITLE">')
+        extras = [name for name in parts if name not in WALKS and name not in SECTIONS and name not in divided and name != "tldr"]
+        order = [name for name in SECTIONS if name not in BACKGROUND]
+        order[:1] = [*divided, "matters"]
+        order += [name for name in SECTIONS if name in BACKGROUND] + extras
         self.comments(parts.get("rcomments"))
-        for name in order:
+        made: dict[str, Node] = {}
+        # The items first, because the table and the list of what is missing point at them.
+        for name in sorted(order, key=lambda name: name == "missing" or (name == "impact") * 0.5):
+            if divided and name in ("matters", "files") and name not in parts:
+                continue
             part = self.section(name, parts.get(name))
             if part:
-                out += ["\n", part]
+                made[name] = part
+        self.all_named()
+        for at, name in enumerate(divided, 1):
+            made[name].nodes("summary")[0].children.insert(0, f"Part {at} of {len(divided)}: ")
+        made = {name: made[name] for name in order if name in made}
+        screen = self.first_screen(parts.get("tldr"), made, walks)
+        out: list[tree.Child] = [*first.header(self.facts), screen]
+        if walks:
+            out.append(Node("div", {"id": "human"}, *walks))
+        for part in made.values():
+            out += ["\n", part]
         page = Node("main", {}, *out)
         self.where = ""
         self.check_links(page)
@@ -672,7 +1024,11 @@ class Builder:
             "data-base": self.facts["target"],
             "data-head": self.facts["head"],
             "data-guide": self.facts["guide"],
+            "data-shape": self.shape,
+            "data-minutes": str(self.minutes),
         }
+        for walk in walks:
+            walk.attrs["data-minutes"] = str(minutes(walk))
         return Review(page, self.items, self.problems)
 
     @staticmethod
@@ -695,18 +1051,27 @@ class Builder:
     def look_over(self, main: Node) -> None:
         """What was left open in the draft, and quotes that are not in the pull request."""
         said = [self.facts["title"], self.facts["description"], *(one["body"] for one in self.facts["comments"])]
-        said += [one["title"] for one in self.facts["commits"]]
+        said += [f"{one['title']}\n{one['body']}" for one in self.facts["commits"]]
         known = letters("\n".join(said))
         for section in main.nodes("section"):
-            self.where = SECTIONS.get(section.get("id")) or WALKS.get(section.get("id")) or section.get("data-title")
+            self.where = {**SECTIONS, "tldr": FIRST}.get(section.get("id")) or WALKS.get(section.get("id")) or section.get("data-title")
             for node in section.walk():
-                if squeeze(node.text()) == "…" and not node.nodes() or "…" in node.attrs.values():
+                last = node.children[-1] if node.children and isinstance(node.children[-1], str) else ""
+                if re.search(r"(?:^|\s)…$", squeeze(last)) or any(re.search(r"(?:^|[\s-])…$", value) for value in node.attrs.values()):
                     self.problem(f"a <{node.tag}> still holds …")
                 if node.attrs.pop("data-lost", ""):
                     about = node.get("data-at") or node.get("data-file")
                     self.problem(f"the code at {about} changed. Check what is said, then remove data-lost")
+                if node.tag == "li" and node.get("data-at") and not node.get("data-how") and section.get("id") != "files" and not self.in_file(node, section):
+                    self.problem(f"“{squeeze(node.text())[:60]}” names a place, so say how you know it (data-how)")
                 if node.tag == "q" and letters(node.text()) not in known + self.changed_text():
                     self.problem(f"these words are not in the pull request: “{squeeze(node.text())[:80]}”")
+
+    @staticmethod
+    def in_file(node: Node, section: Node) -> bool:
+        """Whether it is a note about the lines of a file, or a box of a diagram. Those need no mark."""
+        around = [one for one in section.walk() if one.get("data-file") or "data-nodes" in one.attrs]
+        return any(node is inside for one in around for inside in one.walk())
 
     def check_links(self, page: Node) -> None:
         ids = {node.get("id") for node in page.walk()}
@@ -719,67 +1084,3 @@ class Builder:
 def letters(text: str) -> str:
     """The letters and digits of a text, to compare a quote without its spaces and marks."""
     return "".join(filter(str.isalnum, text)).lower()
-
-
-def lines_of(added: int, removed: int) -> list[tree.Child]:
-    return [Node("span", {"class": "add"}, f"+{added}"), " / ", Node("span", {"class": "del"}, f"-{removed}")]
-
-
-def header(facts: dict) -> list[tree.Child]:
-    state = {"open": "Open", "draft": "Draft", "merged": "Merged", "closed": "Closed, not merged"}.get(
-        facts["state"], "No pull request yet"
-    )
-    name = f"{facts['repo']} #{facts['number']}" if facts["number"] else facts["repo"] or "local repository"
-    bits: list[tree.Child] = [Node("a", {"href": facts["url"]}, name) if facts["url"] else name, f" · {state}"]
-    if facts["author"]:
-        bits.append(f" · by {facts['author']}")
-    if facts["target"]:
-        bits.append(f" · {facts['target']} ← {facts['fork'] + ':' if facts['fork'] else ''}{facts['branch']}")
-    else:
-        bits.append(f" · {facts['branch']}")
-    count = len(facts["commits"])
-    bits.append(f" · {count} commit{'' if count == 1 else 's'}")
-    when = f"{facts['read'][:10]}"
-    covers = Node(
-        "div",
-        {"class": "meta covers"},
-        "Covers commit ",
-        Node("code", {"title": facts["head"]}, facts["head"][:10]),
-        f". Last checked {when}.",
-    )
-    return [Node("h1", {}, facts["title"]), Node("div", {"class": "meta"}, *bits), covers]
-
-
-def size_card(facts: dict) -> Node:
-    size = facts["size"]
-    source, tests = size["source"], size["tests"]
-    other = [a + b for a, b in zip(size["other"], size["generated"])]
-    total = [sum(row) for row in zip(source, tests, other)]
-    lines = (total[1] + total[2]) or 1
-    kinds = [("s-src", "Source", source), ("s-test", "Tests", tests), ("s-other", "Config, docs, generated", other)]
-    share = [round(100 * (row[1] + row[2]) / lines, 1) for _name, _title, row in kinds]
-    bar = Node("div", {"class": "bar", "title": "Share of added and removed lines"})
-    table = Node("table", {}, Node("tr", {}, *(Node("th", {}, h) for h in ("Kind", "Files", "Added", "Removed", "Share"))))
-    for (name, title, row), part in zip(kinds, share):
-        pill = Node("i", {"class": "pill"}, *lines_of(row[1], row[2]))
-        label = Node("span", {"class": "lbl"}, f"{title}: {row[0]} file{'' if row[0] == 1 else 's'}, ", pill)
-        bar.add(Node("span", {"class": name, "style": f"width: {part}%"}, label))
-        cells = [str(row[0]), f"+{row[1]}", f"-{row[2]}", f"{part}%"]
-        kind = Node("td", {}, Node("span", {"class": f"dot {name}"}), title)
-        table.add(Node("tr", {}, kind, *(Node("td", {"class": "num"}, cell) for cell in cells)))
-    tested = [file["path"] for file in facts["files"] if file["kind"] == "tests"]
-    how = Node("details", {"class": "src"}, Node("summary", {}, "How files were counted"))
-    how.add(Node("p", {}, "By folder and file name, such as tests/ or .spec. Generated files are known by name or by a mark in them."))
-    if tested:
-        how.add(Node("p", {}, f"Counted as tests: {', '.join(tested[:40])}{' and more' if len(tested) > 40 else ''}"))
-    without = [total[at] - tests[at] for at in range(3)]
-    count = f" {total[0]} file{'' if total[0] == 1 else 's'}, "
-    return Node(
-        "div",
-        {"class": "card size"},
-        Node("div", {}, Node("b", {}, "Size:"), count, *lines_of(total[1], total[2]), " lines"),
-        bar,
-        table,
-        Node("p", {"class": "without"}, Node("b", {}, "Without tests:"), f" {without[0]} files, ", *lines_of(*without[1:])),
-        how,
-    )

@@ -82,6 +82,25 @@ window.prg = (() => {
     };
   }
 
+  // How the reader looks at the guide now: all steps, focus mode. A reload keeps it, also the one
+  // after an update.
+  const MODE = `prg-mode:${location.pathname}`;
+  let mode = {};
+  try {
+    const again = performance.getEntriesByType("navigation")[0]?.type === "reload";
+    if (again) mode = JSON.parse(sessionStorage.getItem(MODE)) || {};
+  } catch {
+    // Then it starts as always.
+  }
+  function keepMode(change) {
+    mode = { ...mode, ...change };
+    try {
+      sessionStorage.setItem(MODE, JSON.stringify(mode));
+    } catch {
+      // It holds until the next reload.
+    }
+  }
+
   // Tells what happened. With seen, the text also shows on the page for a moment.
   const status = make("div", { className: "sr-only", role: "status" });
   document.body.append(status);
@@ -102,9 +121,12 @@ window.prg = (() => {
 
   // Escape closes one thing at a time: the last that opened. A closer returns whether it was open.
   const closers = [];
-  const onEscape = (close) => closers.unshift(close);
+  const onEscape = (close, { last = false } = {}) =>
+    last ? closers.push(close) : closers.unshift(close);
   document.addEventListener("keydown", (event) => {
-    if (event.key === "Escape" && closers.some((close) => close())) event.preventDefault();
+    // The browser itself closes a dialog.
+    if (event.key !== "Escape" || document.querySelector("dialog[open]")) return;
+    if (closers.some((close) => close())) event.preventDefault();
   });
 
   // Puts a box under its anchor, or above it when there is no room below.
@@ -158,16 +180,19 @@ window.prg = (() => {
   function titleOf(node) {
     let named = node;
     if (node.matches(".card")) named = node.querySelector("h4") || node;
-    else if (node.matches("tr")) named = node.cells[0];
+    else if (node.matches("tr")) named = node.cells[0].querySelector("summary") || node.cells[0];
     else if (node.matches(".step")) named = node.querySelector("h2") || node;
     else if (node.matches("details.sec")) named = node.querySelector("summary");
+    else if (node.id === "start") return "First screen";
+    else if (node.id === "end") return "What is open";
     const copyOfName = named.cloneNode(true);
-    all(".chip, .who, .filesize, .marks", copyOfName).forEach((extra) => extra.remove());
+    all(".chip, .who, .filesize, .marks, .nth", copyOfName).forEach((extra) => extra.remove());
     return plain(copyOfName.textContent).slice(0, 160);
   }
 
   // The last line of the header. What the page has to say first stands under it.
-  const header = () => all(".covers, .meta, h1", main).at(-1) || main.firstElementChild;
+  const header = () =>
+    all(":scope > :is(.covers, .meta, h1, .guard)", main).at(-1) || main.firstElementChild;
 
   const slug = (text) =>
     text
@@ -185,6 +210,8 @@ window.prg = (() => {
     button,
     store,
     keeper,
+    mode: { ...mode },
+    keepMode,
     say,
     onEscape,
     putNear,

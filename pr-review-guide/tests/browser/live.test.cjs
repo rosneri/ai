@@ -18,6 +18,7 @@ const change = (file, from, to) =>
 
 // Opens the box for a question, the way a reader does.
 async function ask(page, text) {
+  await page.locator("#views a[data-view=lesson]").click();
   await page.getByRole("heading", { level: 2 }).first().selectText();
   await page.keyboard.press("Alt+q");
   await page.locator("#askpop textarea").fill(text);
@@ -40,7 +41,7 @@ test("an update keeps a half-typed question", async () => {
   await page.getByText("This guide was updated").waitFor();
   assert.equal(await page.locator("#askpop textarea").inputValue(), "Why a lock?");
   await page.getByRole("button", { name: "Show the new version" }).click();
-  await page.getByRole("heading", { level: 1, name: "Second title" }).waitFor();
+  await page.locator(".guidetitle", { hasText: "Second title" }).waitFor();
 });
 
 test("a stopped list leaves the guide open and says how to start again", async () => {
@@ -78,10 +79,10 @@ test("the list shows a new guide and keeps the search text", async () => {
   lab.guide("guide-api-1.html", "First title");
   const page = await lab.page(await lab.start());
   await page.getByRole("link", { name: "First title" }).waitFor();
-  await page.getByPlaceholder("Search reviews").fill("title");
+  await page.getByRole("searchbox").fill("title");
   lab.guide("guide-api-2.html", "Other title");
   await page.getByRole("link", { name: "Other title" }).waitFor();
-  assert.equal(await page.getByPlaceholder("Search reviews").inputValue(), "title");
+  assert.equal(await page.getByRole("searchbox").inputValue(), "title");
 });
 
 test("reading counts as use and an idle page does not", async () => {

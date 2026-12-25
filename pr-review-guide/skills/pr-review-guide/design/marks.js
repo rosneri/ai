@@ -3,6 +3,7 @@
 (() => {
   const prg = window.prg;
   const { main, all, make, button, say, titleOf, saved } = prg;
+  const NAMES = { lesson: "Lesson", story: "Story", technical: "Technical" };
   const NEWS = { new: "New", changed: "Changed", settled: "Settled" };
   const parts = all(".card:has(h4), #impact table tr[id], #files table tr[id], .step", main);
 
@@ -14,12 +15,21 @@
   }
   for (const part of parts) part.dataset.hash ||= markOf(part.textContent);
 
-  const items = all("[data-hash][id]", main);
+  const items = all("[data-hash][id]:not(#start, [data-na])", main);
   const sections = all("details.sec[id]:not([data-na], #notaffected)", main).filter(
     (section) => section.dataset.hash || section.querySelector("[data-hash]"),
   );
   const isRead = (item) => (saved.read()[item.id] || "").split(" ").includes(item.dataset.hash);
-  const within = (node) => items.filter((item) => node === item || node.contains(item));
+  // Kept, because an item can stand next to a link to it for a while.
+  const held = new Map();
+  const within = (node) => {
+    if (!held.has(node))
+      held.set(
+        node,
+        items.filter((item) => node === item || node.contains(item)),
+      );
+    return held.get(node);
+  };
   const isNews = (item) => item.dataset.news in NEWS && !(saved.onDisk && isRead(item));
 
   function toggle(node) {
@@ -41,10 +51,7 @@
   const holders = [...new Set([...sections, ...parts])].map((node) => {
     const name = titleOf(node);
     const label = make("span", { className: "news", hidden: true });
-    const mark = button("", (event) => {
-      event.preventDefault(); // A section's button stands in its title, which folds it.
-      toggle(node);
-    });
+    const mark = button("", () => toggle(node));
     mark.className = "markread";
     mark.hidden = !saved.onDisk;
     let place = node;
@@ -52,19 +59,32 @@
     else if (node.matches(".card")) place = node.querySelector("h4");
     else if (node.matches(".step")) place = node.querySelector("h2") || node;
     else place = node.cells[0];
-    const box = make("span", { className: "marks" }, label, mark);
-    if (node.matches(".step, .card")) place.after(box);
+    // With the keyboard or a finger, a question about the whole item is easier than a selection.
+    const ask = button("Ask", () => prg.askAbout(node));
+    ask.className = "markread";
+    ask.ariaLabel = `Ask about: ${name}`;
+    const box = make(
+      "span",
+      { className: "marks" },
+      label,
+      node.matches("details") ? null : ask,
+      mark,
+    );
+    if (node.matches(".step, .card, details")) place.after(box);
     else place.append(box);
     return { node, name, label, mark };
   });
 
   // The first thing on the page while something is new.
-  const list = make("ul", { className: "pts" });
+  const TOP = 3;
+  const list = make("ul", { className: "plain" });
+  const more = make("ul", { className: "plain" });
+  const others = make("details", { className: "more" }, make("summary"), more);
   const heading = make("b");
   const commits = document.getElementById("since");
   const allRead = button("Mark all as read", () => {
     markRead(items.filter(isNews));
-    prg.main.querySelector("h1").scrollIntoView({ block: "center" });
+    prg.focusOn(document.getElementById("start"));
   });
   allRead.hidden = !saved.onDisk;
   const box = make(
@@ -72,15 +92,18 @@
     { className: "card newsbox", id: "news", hidden: true },
     make("div", { className: "row" }, heading, allRead),
     list,
+    make("div", { className: "row folds" }, others, commits),
   );
-  if (commits) box.append(commits);
-  (document.getElementById("gaps") || prg.header()).after(box);
-  const jump = button("", () => prg.main.scrollIntoView());
-  jump.className = "newsjump";
-  document.getElementById("toc").before(jump);
+  document.getElementById("start").prepend(box);
+  const jump = make("a", { className: "newsjump", href: "#start" });
+  document.getElementById("views").after(jump);
+  const kinds = Object.keys(NEWS);
+  const first = (one, other) =>
+    prg.rank(one) - prg.rank(other) ||
+    kinds.indexOf(one.dataset.news) - kinds.indexOf(other.dataset.news);
 
   function paint() {
-    const fresh = items.filter(isNews);
+    const fresh = items.filter(isNews).toSorted(first);
     for (const { node, name, label, mark } of holders) {
       const read = within(node).every(isRead);
       node.classList.toggle("isread", saved.onDisk && read);
@@ -93,21 +116,25 @@
     }
     box.hidden = !fresh.length;
     jump.hidden = !fresh.length;
-    const count = fresh.length === 1 ? "1 item" : `${fresh.length} items`;
-    heading.textContent = saved.onDisk
-      ? `Since you last read: ${count}`
-      : `New in this version: ${count}`;
+    const count = kinds
+      .map((kind) => [fresh.filter((item) => item.dataset.news === kind).length, kind])
+      .filter(([many]) => many)
+      .map(([many, kind]) => `${many} ${kind}`)
+      .join(", ");
+    heading.textContent = `${saved.onDisk ? "Since you last read" : "New in this version"}: ${count}`;
     jump.textContent = `What is new (${fresh.length})`;
-    list.replaceChildren(
-      ...fresh.map((item) => {
-        const part = item.closest("details.sec, .walk");
-        const where = part === item ? "" : part.matches(".walk") ? part.id : titleOf(part);
-        const link = make("a", { href: `#${encodeURIComponent(item.id)}` });
-        link.textContent = holders.find(({ node }) => node === item)?.name || titleOf(item);
-        const word = make("span", { className: "news", textContent: NEWS[item.dataset.news] });
-        return make("li", {}, word, " ", link, where ? `, ${where}` : "");
-      }),
-    );
+    const rows = fresh.map((item) => {
+      const part = prg.homeOf(item);
+      const where = part === item ? "" : part.matches(".walk") ? NAMES[part.id] : titleOf(part);
+      const link = make("a", { href: `#${encodeURIComponent(item.id)}` });
+      link.textContent = holders.find(({ node }) => node === item)?.name || titleOf(item);
+      const word = make("span", { className: "news", textContent: NEWS[item.dataset.news] });
+      return make("li", {}, word, " ", link, where ? `, ${where}` : "");
+    });
+    list.replaceChildren(...rows.slice(0, TOP));
+    more.replaceChildren(...rows.slice(TOP));
+    others.hidden = rows.length <= TOP;
+    others.firstChild.textContent = `${rows.length - TOP} more`;
     contents();
   }
 
@@ -122,11 +149,12 @@
   }
 
   if (!saved.onDisk) {
-    const text = "Marks and questions are saved only when you open this guide from the list.";
-    prg.header().after(make("p", { className: "meta", textContent: text }));
+    const text =
+      "You opened the file itself. To keep marks, notes and questions, open it from the list of guides: ask Claude to show your review guides.";
+    document.getElementById("start").append(make("p", { className: "note", textContent: text }));
   }
   document.addEventListener("prg-saved", paint);
   document.addEventListener("prg-view", contents);
-  prg.hasNews = () => items.some(isNews);
+  Object.assign(prg, { isRead, markRead });
   paint();
 })();

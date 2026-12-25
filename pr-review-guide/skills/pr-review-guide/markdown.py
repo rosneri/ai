@@ -51,8 +51,8 @@ def as_shown(main: Node) -> None:
     ids = {node.get("id") for node in main.walk()}
     parts = [node for node in main.walk() if node.tag == "details" and has(node, "sec") or has(node, "walk")]
     for part in parts:
-        if part.get("id") in ("matters", "risks", "suggestions"):
-            in_order(part, lambda node: has(node, "card"))
+        if part.get("id") in ("matters", "risks", "suggestions") or has(part, "part"):
+            in_order(part, lambda node: has(node, "card") and not has(node, "file"))
         rows = [node for node in part.walk() if node.tag == "tr" and node.nodes("td")] if part.get("id") == "impact" else []
         for parent in [node for node in part.walk() if part.get("id") == "impact" and any(row in node.children for row in rows)]:
             in_order(parent, lambda node: node in rows)
@@ -91,6 +91,8 @@ class Writer:
                 out.append(f"[{self.inline(child).strip() or child.get('href')}]({self.link(child.get('href'))}) ")
             elif has(child, "chip") or has(child, "how"):
                 out.append(f"[{squeeze(child.text())}] ")
+            elif has(child, "legend"):
+                out.append(f" ({', '.join(self.inline(one).strip() for one in child.nodes('span'))})")
             elif child.tag == "q":
                 out.append(f"“{self.inline(child).strip()}”")
             elif child.tag in ("b", "strong"):
@@ -116,9 +118,12 @@ class Writer:
         for number, item in enumerate(node.nodes("li"), 1):
             sign = f"{number}." if node.tag == "ol" else "-"
             inner = [child for child in item.children if isinstance(child, Node) and child.tag in ("ul", "ol")]
-            plain = Node("li", {}, *(child for child in item.children if child not in inner))
+            code = [child for child in item.children if isinstance(child, Node) and child.first("pre")]
+            plain = Node("li", {}, *(child for child in item.children if child not in inner + code))
             changed = " (changed)" if "data-fresh" in item.attrs else ""
             lines.append(f"{'  ' * depth}{sign} {self.line(plain)}{changed}")
+            for one in code:
+                lines += ["  " * depth + "   " + row for part in self.blocks(one) for row in part.split("\n")]
             for one in inner:
                 lines += self.points(one, depth + 1)
         return lines
@@ -176,7 +181,10 @@ class Writer:
             elif child.tag == "blockquote":
                 out.append("> " + self.line(child))
             elif has(child, "bar"):
-                continue  # The table under it says the same.
+                continue  # The numbers next to it say the same.
+            elif child.tag == "dl":
+                cells = child.nodes("dt", "dd")
+                out.append("\n".join(f"- **{self.line(name)}**: {self.line(value)}" for name, value in zip(cells[::2], cells[1::2])))
             elif child.tag == "details" and has(child, "sec"):
                 title = child.first("summary")
                 rest = Node("div", {}, *(one for one in child.children if one is not title))

@@ -31,7 +31,9 @@ def free_port() -> int:
                 continue
 
 
-class Serve(ToolCase):
+class ListCase(ToolCase):
+    """Starts the list as its own program, with a home folder of its own."""
+
     def setUp(self) -> None:
         super().setUp()
         self.port = free_port()
@@ -64,6 +66,8 @@ class Serve(ToolCase):
     def ends(self, process: subprocess.Popen) -> int:
         return process.wait(timeout=15)
 
+
+class Serve(ListCase):
     def test_works_without_a_place_to_remember_things(self) -> None:
         (self.home / ".local").write_text("not a folder")
         other = self.page("mine.html", guide(title="From another folder"), self.home / "elsewhere")
@@ -313,6 +317,26 @@ class Serve(ToolCase):
             with self.assertRaises(urllib.error.HTTPError) as refused:
                 urllib.request.urlopen(urllib.request.Request(url + path, method="POST"), timeout=5)
             self.assertEqual(refused.exception.code, 403)
+
+    def test_errors_say_what_to_do(self) -> None:
+        _process, url = self.start()
+        with self.assertRaises(urllib.error.HTTPError) as wrong:
+            self.get(f"{url}g/nothing")
+        page = wrong.exception.read().decode("utf-8")
+        self.assertEqual(wrong.exception.code, 404)
+        self.assertIn("There is no guide at this address", page)
+        self.assertIn(f'href="{url}"', page)
+
+    def test_the_list_hides_a_guide(self) -> None:
+        _process, url = self.start()
+        ident = serve.guide_id(self.guide)
+        for asked in ("yes", "no"):
+            request = urllib.request.Request(
+                f"{url}__prg_hide?guide={ident}", asked.encode(), {"X-PRG-Open": "1"}, method="POST"
+            )
+            urllib.request.urlopen(request, timeout=5)
+            row = json.loads(self.get(f"{url}api/reviews"))["reviews"][0]
+            self.assertEqual(row["hidden"], asked == "yes")
 
 
 if __name__ == "__main__":

@@ -28,7 +28,11 @@ For each claim, try to find the case in which it is false. Where claims went wro
 - **"does not", "nothing".** All the code that makes the decision must be read, with the functions it calls.
 - **A rule that is told twice.** The second time often loses a condition of the first.
 
-Then read the parts without marks (paths, TL;DR, impact table, files, diagrams) for sentences that say more than the
+In an update, only the claims with new text or new code are shown with `--new`: the others were compared before.
+
+A test that is named under `data-tests` is a claim too: it must fail when the risky behavior breaks. Open it.
+
+Then read the parts without marks (paths, first screen, impact table, files, diagrams, What is missing) for sentences that say more than the
 claims do, or that go wrong together with one.
 
 Two parts of the guide can also contradict each other. Then one of them is wrong.
@@ -37,4 +41,4 @@ Answer with the wrong claims only: the text, what is really so with `file:line`,
 the claims that are true but whose lines do not show it, with the right lines. No list of the right ones, no advice on style. Do not report that a sentence leaves something out,
 unless a reader would believe something false because of it.
 
-When it is your own draft, write all findings down first, and correct it after that.
+When it is your own draft, go through all claims first, and correct after that.

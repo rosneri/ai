@@ -39,6 +39,7 @@ from versions import announce, first_copy, keep
 
 SECTION_IDS = {
     "tldr",
+    "missing",
     "why",
     "journey",
     "impact",
