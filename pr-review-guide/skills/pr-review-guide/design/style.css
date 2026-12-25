@@ -1029,6 +1029,135 @@ details.src {
     min-height: 0;
   }
 }
+/* What is new, what is read, and how certain a claim is. None of it uses the risk colors. */
+.news {
+  display: inline-block;
+  padding: 1px 7px;
+  border-radius: 6px;
+  background: var(--accent);
+  color: var(--bg);
+  font-size: 12px;
+  font-weight: 600;
+  line-height: 1.5;
+}
+.news[hidden] {
+  display: none;
+}
+.isnews:is(.card, .step) {
+  box-shadow: -3px 0 0 var(--accent);
+}
+tr.isnews > td:first-child {
+  box-shadow: inset 3px 0 0 var(--accent);
+}
+[data-fresh]::after {
+  content: " changed";
+  color: var(--accent);
+  font-size: 12px;
+  font-weight: 600;
+}
+.marks {
+  display: inline-flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  align-items: center;
+}
+summary .marks {
+  float: right;
+  font-size: 13px;
+  font-weight: 400;
+}
+.card > .marks {
+  float: right;
+  margin-top: -34px;
+}
+td > .marks {
+  display: flex;
+  margin-top: 6px;
+}
+.markread {
+  padding: 3px 9px;
+  border: 1px solid var(--line);
+  border-radius: 7px;
+  background: transparent;
+  color: var(--mute);
+  font: inherit;
+  font-size: 12px;
+  cursor: pointer;
+}
+.markread:hover,
+.markread[aria-pressed="true"] {
+  border-color: var(--accent);
+  color: var(--accent);
+}
+.newsbox .row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  align-items: center;
+  justify-content: space-between;
+}
+.newsbox button,
+.newsjump {
+  padding: 5px 10px;
+  border: 1px solid var(--accent);
+  border-radius: 8px;
+  background: transparent;
+  color: var(--fg);
+  font: inherit;
+  font-size: 13px;
+  cursor: pointer;
+}
+.newsjump {
+  width: 100%;
+  margin: 0 0 8px;
+  text-align: left;
+}
+.newsjump[hidden] {
+  display: none;
+}
+#toc a.isread::after {
+  content: " ✓";
+  color: var(--mute);
+}
+#toc a.isnews::before {
+  content: "● ";
+  color: var(--accent);
+}
+.how {
+  display: inline-block;
+  padding: 0 7px;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  color: var(--mute);
+  font-size: 12px;
+  line-height: 1.6;
+  white-space: nowrap;
+}
+.how.guess,
+.how.none {
+  border-style: dashed;
+}
+.basis {
+  margin: 0 0 8px;
+  font-size: 13px;
+}
+.settled {
+  margin: 0 0 8px;
+  padding: 4px 10px;
+  border-left: 3px solid var(--line);
+  color: var(--mute);
+}
+.gaps {
+  margin: 12px 0;
+  padding: 12px 16px;
+  border: 2px dashed var(--fg);
+  border-radius: 10px;
+}
+.filesize {
+  color: var(--mute);
+  font-size: 12px;
+}
+
 @media print {
   :root,
   :root[data-theme] {
@@ -1062,6 +1191,8 @@ details.src {
   .ask-ui,
   .notice,
   .popover,
+  .marks,
+  #news,
   #focusbar,
   [data-prg-home] {
     display: none !important;

@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Restamp existing PR review HTML files with the current template chrome.
 
-Keeps <title> and <main>. Replaces head, sidebar, and scripts from template.html.
+Keeps <title> and <main>. Replaces the design around it.
 Also finishes a guide that was just written from the template.
 Page code that came in from the pull request is shown as text, and likely
 passwords and keys are hidden. The output says so.
@@ -24,11 +24,15 @@ one guide failed.
 from __future__ import annotations
 
 import argparse
+import html as html_text
 import re
 import sys
 from pathlib import Path
+from urllib.parse import quote, unquote
 
+import record
 from guides import default_roots, html_files, looks_like_guide, read_whole, review_in, write_whole
+from identity import Identity, identity_of
 from page import build, place_libraries, template
 from protect import hide_secrets, protect
 from versions import announce, first_copy, keep
@@ -131,8 +135,41 @@ def ensure_suggestions(main: str) -> str:
     return main.replace("</main>", SUGGESTIONS_BLOCK + "      </main>", 1)
 
 
-def upgrade_main(main: str) -> str:
-    inner = main
+FILE_LINK = re.compile(
+    r'(?<=<a )(?P<before>[^>]*)href="(?P<scheme>cursor|vscode|vscode-insiders|windsurf)://file(?P<path>/[^"]+?)'
+    r'(?::(?P<line>\d+))?(?::\d+)?"(?P<after>[^>]*)>(?P<text>[^<]*)'
+)
+
+
+def link_to_github(main: str, about: Identity) -> str:
+    """Code links go to GitHub. From the list, a click still opens the editor when the code is the same."""
+    if not about.repo or not about.head or about.repo.startswith("local/"):
+        return main
+    # Where the user's copy began: what stands before the path that a link shows.
+    roots = set()
+    for link in FILE_LINK.finditer(main):
+        path = unquote(html_text.unescape(link["path"]))
+        shown = html_text.unescape(re.sub(r"(?::\d+(?:-\d+)?)?\s*$", "", link["text"])).strip()
+        if shown and "/" in shown and path.endswith(f"/{shown}"):
+            roots.add(path[: -len(shown)])
+
+    def one(link: re.Match[str]) -> str:
+        path = unquote(html_text.unescape(link["path"]))
+        root = max((root for root in roots if path.startswith(root)), key=len, default="")
+        if not root or path.endswith(".code-workspace"):
+            return link.group(0)
+        inside, line = path[len(root) :], link["line"]
+        place = html_text.escape(inside + (f":{line}" if line else ""))
+        address = f"https://github.com/{about.repo}/blob/{about.head}/{quote(inside)}" + (f"#L{line}" if line else "")
+        editor = html_text.escape(f"{link['scheme']}://file{path}")
+        new = f'href="{address}" data-at="{place}" data-editor="{editor}" target="_blank" rel="noopener"'
+        return f"{link['before']}{new}{link['after']}>{link['text']}"
+
+    return FILE_LINK.sub(one, main)
+
+
+def upgrade_main(main: str, about: Identity) -> str:
+    inner = link_to_github(main, about)
     inner = add_sec_class(inner)
     inner = strip_goto_diffs(inner)
     inner = ensure_suggestions(inner)
@@ -150,14 +187,15 @@ def restamp(html: str, text: str, library: str | None = None) -> tuple[str, list
     if not main or "<details" not in main:
         return None
     safe, found = protect(main)
-    new_main = upgrade_main(safe)
+    new_main = upgrade_main(safe, identity_of(html))
     if re.search(r"<h1>\s*\{\{TITLE\}\}\s*</h1>", new_main):
         return None
     title = hide_secrets(extract_title(html) or "")[0]
+    remembered = record.block_in(html)  # Secrets were hidden before it was written.
     if library:
-        out = build(new_main, title, text, library, policed=False)
+        out = build(new_main, title, text, library, policed=False, remembered=remembered)
     else:
-        out = build(new_main, title, text)
+        out = build(new_main, title, text, remembered=remembered)
     verify(safe, new_main, out)
     return out, found
 

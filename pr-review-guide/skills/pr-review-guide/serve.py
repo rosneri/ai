@@ -26,17 +26,19 @@ import signal
 import sys
 import time
 from collections import Counter
-from html.parser import HTMLParser
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from urllib.parse import parse_qs, unquote, urlparse
 
+import markdown
+import reader
 import running
 from editor import open_link
 from guides import SKILL, default_roots, html_files, looks_like_guide, review_in, state_dir, tool_version, write_whole
 from identity import identity_of, plain
+from opening import open_place
 from page import LIBRARY_URL, VENDOR, own_scripts, policy, template
-from protect import hide_secrets, protect
+from protect import hide_secrets
 from refresh import RefreshError, restamp
 
 DEFAULT_PORT = 8765
@@ -44,6 +46,7 @@ OLD_ADDED = Path("/tmp/prg-serve-roots.json")
 LIVE_PATH = "/__prg_live.js"
 NOW_PATH = "/__prg_now"
 USED_PATH = "/__prg_used"
+SAVED_PATH = "/__prg_saved"
 DISCONNECT = (ConnectionResetError, BrokenPipeError, ConnectionAbortedError)
 TITLE_RE = re.compile(r"<h1[^>]*>(.*?)</h1>", re.S | re.I)
 META_RE = re.compile(r'<div class="meta">(.*?)</div>', re.S | re.I)
@@ -315,172 +318,6 @@ def catalog_markdown(base: str) -> str:
     return "\n".join(lines)
 
 
-class GuideToMarkdown(HTMLParser):
-    """Turn a guide's <main> into Markdown, keeping diagrams and snippets."""
-
-    SKIP = {"script", "style", "button", "svg"}
-
-    def __init__(self, source: Path | None = None, base: str = "") -> None:
-        super().__init__(convert_charrefs=True)
-        self.source = source
-        self.base = base
-        self.parts: list[str] = []
-        self.main = 0
-        self.skip = 0
-        self.pre: list[str] | None = None
-        self.pre_lang = ""
-        self.link_href: str | None = None
-        self.link_text: list[str] = []
-        self.lists: list[str] = []
-        self.table: list[list[str]] | None = None
-        self.row: list[str] | None = None
-        self.cell: list[str] | None = None
-        self.in_caption = False
-
-    def _active(self) -> bool:
-        return self.main > 0 and self.skip == 0
-
-    def _write(self, text: str) -> None:
-        if not text:
-            return
-        if self.pre is not None:
-            self.pre.append(text)
-        elif self.link_href is not None:
-            self.link_text.append(text)
-        elif self.cell is not None:
-            self.cell.append(text)
-        elif self._active():
-            self.parts.append(text)
-
-    def handle_starttag(self, tag: str, attrs: list[tuple[str, str | None]]) -> None:
-        attr = {key: value or "" for key, value in attrs}
-        if tag == "main":
-            self.main += 1
-            return
-        if self.main == 0:
-            return
-        if self.skip:
-            if tag in self.SKIP:
-                self.skip += 1
-            return
-        if tag in self.SKIP:
-            self.skip = 1
-            return
-        if self.pre is not None:
-            if tag == "code" and attr.get("data-lang"):
-                self.pre_lang = attr["data-lang"]
-            return
-        if tag in {"h1", "h2", "h3", "h4", "summary"}:
-            level = {"h1": 1, "h2": 2, "summary": 2, "h3": 3, "h4": 4}[tag]
-            self._write("\n\n" + "#" * level + " ")
-        elif tag == "p" or tag == "div" and "note" in attr.get("class", "").split():
-            self._write("\n\n")
-        elif tag == "br":
-            self._write("\n")
-        elif tag in {"ul", "ol"}:
-            self.lists.append(tag)
-            self._write("\n")
-        elif tag == "li":
-            indent = "  " * max(len(self.lists) - 1, 0)
-            mark = "1. " if self.lists and self.lists[-1] == "ol" else "- "
-            self._write("\n" + indent + mark)
-        elif tag == "pre":
-            classes = attr.get("class", "").split()
-            self.pre = []
-            self.pre_lang = "mermaid" if "mermaid" in classes else ""
-        elif tag == "a" and attr.get("href"):
-            self.link_href = attr["href"]
-            self.link_text = []
-        elif tag == "table":
-            self.table = []
-        elif tag == "tr" and self.table is not None:
-            self.row = []
-        elif tag in {"td", "th"} and self.row is not None:
-            self.cell = []
-        elif tag == "figcaption":
-            self.in_caption = True
-            self._write("\n\n_")
-        elif tag == "span" and "arrow" in attr.get("class", "").split():
-            self._write(" ")
-
-    def handle_endtag(self, tag: str) -> None:
-        if tag == "main" and self.main:
-            self.main -= 1
-            return
-        if self.main == 0:
-            return
-        if self.skip:
-            if tag in self.SKIP:
-                self.skip -= 1
-            return
-        if tag == "pre" and self.pre is not None:
-            body = "".join(self.pre).strip("\n")
-            lang = self.pre_lang
-            self.pre = None
-            self.pre_lang = ""
-            # Longer than any run of backticks in the code, so the code cannot end the block.
-            fence = "`" * max(3, 1 + max(map(len, re.findall(r"`+", body)), default=0))
-            self._write(f"\n\n{fence}{lang}\n{body}\n{fence}\n")
-            return
-        if self.pre is not None:
-            return
-        if tag == "a" and self.link_href is not None:
-            text = "".join(self.link_text).strip() or self.link_href
-            href = markdown_guide_href(self.link_href, self.source, self.base)
-            self.link_href = None
-            self.link_text = []
-            self._write(f"[{text}]({href})")
-        elif tag in {"ul", "ol"} and self.lists:
-            self.lists.pop()
-            self._write("\n")
-        elif tag in {"td", "th"} and self.cell is not None and self.row is not None:
-            cell = re.sub(r"\s+", " ", "".join(self.cell)).strip().replace("|", "\\|")
-            self.row.append(cell)
-            self.cell = None
-        elif tag == "tr" and self.row is not None and self.table is not None:
-            self.table.append(self.row)
-            self.row = None
-        elif tag == "table" and self.table is not None:
-            self._write("\n\n" + render_table(self.table) + "\n")
-            self.table = None
-        elif tag == "figcaption" and self.in_caption:
-            self.in_caption = False
-            self._write("_\n")
-        elif tag in {"h1", "h2", "h3", "h4", "summary", "p", "li"}:
-            self._write("\n")
-
-    def handle_data(self, data: str) -> None:
-        if self.pre is not None:
-            self.pre.append(data)
-            return
-        if not self._active():
-            return
-        if self.cell is None and self.link_href is None:
-            data = re.sub(r"[ \t]+", " ", data)
-        self._write(data)
-
-    def markdown(self) -> str:
-        text = "".join(self.parts)
-        lines = [line.rstrip() for line in text.splitlines()]
-        text = re.sub(r"\n{3,}", "\n\n", "\n".join(lines))
-        return text.strip() + "\n"
-
-
-def render_table(rows: list[list[str]]) -> str:
-    if not rows:
-        return ""
-    width = max(len(row) for row in rows)
-    padded = [row + [""] * (width - len(row)) for row in rows]
-    header = padded[0]
-    lines = [
-        "| " + " | ".join(header) + " |",
-        "| " + " | ".join("---" for _ in header) + " |",
-    ]
-    for row in padded[1:]:
-        lines.append("| " + " | ".join(row) + " |")
-    return "\n".join(lines)
-
-
 def split_href(href: str) -> tuple[str, str]:
     if "#" in href:
         target, frag = href.split("#", 1)
@@ -544,13 +381,6 @@ def rewrite_html_guide_links(body: str, source: Path) -> str:
     return HREF_RE.sub(replace, body)
 
 
-def html_to_markdown(source: str, guide: Path | None = None, base: str = "") -> str:
-    parser = GuideToMarkdown(guide, base)
-    parser.feed(source.replace(WORKSPACE_FIRST_NOTE, ""))
-    parser.close()
-    return parser.markdown()
-
-
 def guide_markdown(row: dict, base: str) -> str:
     lines = [
         f"# {row['title']}",
@@ -571,13 +401,8 @@ def guide_markdown(row: dict, base: str) -> str:
         lines.append("The guide file could not be read.")
         lines.append("")
         return "\n".join(lines)
-    if review := review_in(source):
-        source = protect(review)[0]
-    body = html_to_markdown(source, Path(row["path"]), base)
-    # The converted body already starts with the guide title.
-    if body.startswith("# "):
-        body = body.split("\n", 1)[1].lstrip()
-    lines.append(body)
+    guide = Path(row["path"])
+    lines.append(markdown.view(review_in(source) or f"<main>{html.escape(source)}</main>", lambda href: markdown_guide_href(href, guide, base)))
     return "\n".join(lines)
 
 
@@ -626,6 +451,36 @@ def shown_page(source: str, nonce: str) -> tuple[str, str, str]:
         page = source
         message = message or "This page is not a review guide from this tool, so its own scripts do not run."
     return page, policy(own, "'self'") + "; frame-ancestors 'none'", message
+
+
+_saved_files: dict[Path, tuple[int, Path]] = {}
+
+
+def saved_file(guide: Path) -> Path:
+    """Where the marks and questions of a guide are. Looked up again only when the guide changes."""
+    changed = guide.stat().st_mtime_ns if guide.exists() else 0
+    if _saved_files.get(guide, (-1, guide))[0] != changed:
+        page = guide.read_text(encoding="utf-8", errors="replace") if changed else ""
+        _saved_files[guide] = (changed, reader.file_for(guide, page))
+    return _saved_files[guide][1]
+
+
+def saved_in(guide: Path) -> dict:
+    """What the reader saved, or why it cannot be read."""
+    file = saved_file(guide)
+    try:
+        return {"saved": reader.load(file), "version": reader.version(file)}
+    except reader.NotSaved as err:
+        return {"version": reader.version(file), "reason": f"{err}."}
+
+
+def with_saved(body: str, saved: dict) -> str:
+    """The page with what the reader saved, for its scripts. The browser does not run it."""
+    text = json.dumps(saved, ensure_ascii=False)
+    for sign in "<>&":
+        text = text.replace(sign, f"\\u{ord(sign):04x}")
+    tag = f'<script type="application/json" id="prg-saved">{text}</script>\n'
+    return body.replace('<div class="layout">', f'{tag}<div class="layout">', 1)
 
 
 def restart_command(port: int, guide: Path | None) -> str:
@@ -702,7 +557,7 @@ class GuideHandler(BaseHTTPRequestHandler):
         # The custom header forces a preflight, so another site cannot send this request.
         parsed = urlparse(self.path)
         path = parsed.path
-        if path not in (OPEN_PATH, USED_PATH) or not self.headers.get(OPEN_HEADER) or not self._own_name():
+        if path not in (OPEN_PATH, USED_PATH, SAVED_PATH) or not self.headers.get(OPEN_HEADER) or not self._own_name():
             self.send_error(403, "Forbidden")
             return
         self.server.used()
@@ -710,17 +565,37 @@ class GuideHandler(BaseHTTPRequestHandler):
             self._empty(204)
             return
         try:
-            length = min(int(self.headers.get("Content-Length") or 0), 4096)
-            link = self.rfile.read(length).decode("utf-8")
+            length = min(int(self.headers.get("Content-Length") or 0), reader.BIGGEST)
+            asked = self.rfile.read(length).decode("utf-8")
         except (ValueError, UnicodeDecodeError):
-            link = ""
+            asked = ""
         guide = find_guide(parse_qs(parsed.query).get("guide", [""])[0])
         if guide is None:
             self._json({"answer": "refused", "reason": "The guide is not in the list any more."})
             return
-        about = identity_of(guide.read_text(encoding="utf-8", errors="replace"))
-        answer, reason = open_link(link, about.repo)
+        page = guide.read_text(encoding="utf-8", errors="replace")
+        if path == SAVED_PATH:
+            self._save(reader.file_for(guide, page), asked)
+            return
+        repo = identity_of(page).repo
+        if "://" in asked:
+            answer, reason = open_link(asked, repo)
+        else:
+            side, place, link = (asked.split("\t") + ["", ""])[:3]
+            answer, reason = open_place(page, place, side == "old", repo, link)
         self._json({"answer": answer, "reason": reason})
+
+    def _save(self, file: Path, asked: str) -> None:
+        """Changes by the reader. The answer holds everything that is saved now."""
+        try:
+            steps = json.loads(asked)
+            saved = reader.save(file, steps if isinstance(steps, list) else [steps])
+        except ValueError:
+            self._json({"reason": "This change did not arrive whole."})
+        except reader.NotSaved as err:
+            self._json({"reason": f"{err}."})
+        else:
+            self._json({"saved": saved, "version": reader.version(file)})
 
     def do_GET(self) -> None:
         if not self._own_name():
@@ -739,6 +614,10 @@ class GuideHandler(BaseHTTPRequestHandler):
             return
         if path == NOW_PATH:
             self._now(parsed.query)
+            return
+        if path == SAVED_PATH:
+            guide = find_guide(parse_qs(parsed.query).get("guide", [""])[0])
+            self._json(saved_in(guide) if guide else {"reason": "The guide is not in the list any more."})
             return
         if path == running.STATUS_PATH:
             self._json(
@@ -810,7 +689,10 @@ class GuideHandler(BaseHTTPRequestHandler):
         if ident and target is None:
             self._json({"stamp": ""})
             return
-        self._json({"stamp": stamp([target] if target else review_files())})
+        answer = {"stamp": stamp([target] if target else review_files())}
+        if target:
+            answer["saved"] = reader.version(saved_file(target))
+        self._json(answer)
 
     def _page(
         self, body: str, now: str, seen: str, guide: Path | None, nonce: str, rules: str, message: str = ""
@@ -859,6 +741,7 @@ class GuideHandler(BaseHTTPRequestHandler):
         nonce = secrets.token_urlsafe(16)
         page, rules, message = shown_page(body, nonce)
         page = with_home(rewrite_html_guide_links(page, target).replace(WORKSPACE_FIRST_NOTE, ""))
+        page = with_saved(page, {**saved_in(target), "url": f"{SAVED_PATH}?guide={guide_id(target)}"})
         self._page(page, f"{NOW_PATH}?guide={guide_id(target)}", seen, target, nonce, rules, message)
 
 

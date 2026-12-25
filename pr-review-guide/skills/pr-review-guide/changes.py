@@ -35,12 +35,12 @@ class CannotTell(Exception):
 
 
 def git(repo: str, *args: str) -> str:
-    done = subprocess.run(
-        ["git", "-C", repo, *args], capture_output=True, text=True, errors="surrogateescape"
-    )
+    # Decoded here: as text, Python would make a new line of every lone carriage return.
+    done = subprocess.run(["git", "-C", repo, *args], capture_output=True)
     if done.returncode:
-        raise CannotTell(done.stderr.strip().splitlines()[-1] if done.stderr.strip() else "git failed")
-    return done.stdout
+        said = done.stderr.decode("utf-8", "replace").strip()
+        raise CannotTell(said.splitlines()[-1] if said else "git failed")
+    return done.stdout.decode("utf-8", "surrogateescape")
 
 
 def commit(repo: str, name: str, what: str) -> str:
@@ -83,16 +83,18 @@ def carried(repo: str, onto: str, old: str) -> tuple[str, set[str]]:
     return tree, set(filter(None, conflicts))
 
 
-def own_lines(repo: str, start: str, head: str, name: str) -> list[str]:
-    """The lines the pull request adds and removes in one file, in a stable order."""
+def own_lines(repo: str, start: str, head: str, name: str, was: str = "", as_text: bool = False) -> list[str]:
+    """The lines the pull request adds and removes in one file. With was, the file had that name before."""
     patch = git(
-        repo, "diff", "--no-renames", "--no-color", "--no-ext-diff", "--no-textconv",
-        "--full-index", "--binary", start, head, "--", f":(literal){name}",
+        repo, "-c", "diff.suppressBlankEmpty=false", "-c", "diff.submodule=short", "-c", "diff.algorithm=default",
+        "diff", "-M" if was else "--no-renames", "--no-color", "--no-ext-diff", "--no-textconv",
+        "--full-index", "-a" if as_text else "--binary", start, head, "--", *(f":(literal){one}" for one in filter(None, (was, name))),
     )  # fmt: skip
     head_part, mark, body = patch.partition("\n@@ ")
     if not mark:
-        return patch.splitlines()
-    return sorted(line for line in body.split("\n") if line[:1] in ("+", "-"))
+        return patch.split("\n")
+    # The first line of the body is the rest of the first @@ line, which starts with a minus too.
+    return [line for line in body.split("\n")[1:] if line[:1] in ("+", "-")]
 
 
 def compare(repo: str, base: str, old: str, new: str) -> list[tuple[str, str, str]]:

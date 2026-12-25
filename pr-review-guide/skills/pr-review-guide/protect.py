@@ -11,7 +11,7 @@ import re
 
 TAGS = set(
     "a abbr b blockquote br button caption code col colgroup dd del details div dl dt em figcaption figure "
-    "h1 h2 h3 h4 h5 h6 hr i img ins kbd li mark ol p pre s samp section small span strong sub summary sup "
+    "h1 h2 h3 h4 h5 h6 hr i img ins kbd li mark ol p pre q s samp section small span strong sub summary sup "
     "table tbody td tfoot th thead time tr u ul var wbr "
     "svg g path rect circle ellipse line polyline polygon text tspan defs marker title desc".split()
 )
@@ -105,8 +105,16 @@ NOT_REAL = re.compile(
     r"%s|&lt;|<|process\.env|os\.environ|\[hidden).*)$",
     re.I | re.S,
 )
+BETWEEN = r"(?:\\[nr]|[\s\"'`,;|>\\]|\+(?=\s)|&quot;|&#39;|&#x27;|-(?!-))*"  # between the lines of a key
 SECRETS = [
-    ("private key", re.compile(r"-----BEGIN [A-Z ]*PRIVATE KEY-----.*?(?:-----END [A-Z ]*PRIVATE KEY-----|(?=</)|\Z)", re.S)),
+    (
+        "private key",
+        re.compile(
+            r"-----BEGIN [A-Z ]*PRIVATE KEY-----(?:"
+            r"[\w+/=\s\\\"'`,;:|&#-]{0,8000}?-----END [A-Z ]*PRIVATE KEY-----"  # a whole one
+            rf"|(?:{BETWEEN}[A-Za-z0-9+/=]{{16,}})+)"  # the beginning of one
+        ),
+    ),
     ("GitHub token", re.compile(r"\b(?:gh[pousr]_[A-Za-z0-9]{36,}|github_pat_[A-Za-z0-9_]{50,})\b")),
     ("AWS key", re.compile(r"\b(?:AKIA|ASIA)[0-9A-Z]{16}\b")),
     ("Anthropic key", re.compile(r"\bsk-ant-[A-Za-z0-9_-]{20,}")),
@@ -171,7 +179,8 @@ def hide_secrets(main: str) -> tuple[str, list[str]]:
             if kind != "private key" and not_secret(kind, value):
                 return match.group(0)
             kinds[kind] = None
-            return f"{before}[hidden: {kind}]"
+            # As many lines as there were, so that no line number after it is wrong.
+            return before + "\n".join([f"[hidden: {kind}]"] * (value.count("\n") + 1))
 
         main = pattern.sub(one, main)
     return main, list(kinds)
@@ -198,15 +207,16 @@ def protect(main: str) -> tuple[str, list[str]]:
             f"{count} {'piece' if count == 1 else 'pieces'} of page code in this guide {'is' if count == 1 else 'are'} "
             "shown as text and did not run. It can come from the pull request."
         )
-    if kinds or "[hidden: " in inner and 'class="guard"' not in inner:
-        what = ", ".join(kinds) or "a password or key"
+    marks = list(dict.fromkeys(re.findall(r"\[hidden: ([\w ]+)\]", inner)))
+    if kinds or marks and 'class="guard"' not in inner:
+        what = ", ".join(marks)
         found.append(
             f"This pull request contains what looks like a secret ({what}). It is hidden here. "
             "It is still in the pull request, so treat it as leaked."
         )
     notes = "".join(map(note, found))
     if notes:
-        header = re.search(r'<div class="meta">.*?</div>\s*', inner, re.S)
+        header = re.search(r'(?:<div class="meta[^"]*">.*?</div>\s*)+', inner, re.S)
         place = header.end() if header else 0
         inner = inner[:place] + notes + inner[place:]
     return f"{start}{inner}</main>", found

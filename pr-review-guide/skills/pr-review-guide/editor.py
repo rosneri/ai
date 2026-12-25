@@ -65,11 +65,12 @@ def editor_cli(scheme: str) -> str | None:
     return shutil.which({"vscode": "code", "vscode-insiders": "code-insiders"}.get(scheme, scheme))
 
 
-def open_link(link: str, repo: str) -> tuple[str, str]:
+def open_link(link: str, repo: str, own: str = "") -> tuple[str, str]:
     """Open an editor link in the window of its workspace.
 
     The answer is "opened", "follow" when the browser may follow the link itself, or
     "refused" with a reason. `repo` is the guide's repository, empty when it is not known.
+    `own` is the folder of a repository that is not on GitHub.
     """
     match = LINK.match(link)
     if not match:
@@ -88,7 +89,8 @@ def open_link(link: str, repo: str) -> tuple[str, str]:
         clone = clone_of(real)
         if clone and repo and not clone_is_for(clone, repo):
             return "refused", f"This file is outside your copy of {repo}: {path}"
-        if not real.is_file() or not (clone and repo or workspace):
+        mine = own and clone and clone.resolve() == Path(own).resolve()
+        if not real.is_file() or not (clone and repo or mine or workspace):
             return "refused", f"This file is outside your workspace: {path}"
     cli = editor_cli(scheme) if workspace else None
     if cli is None:

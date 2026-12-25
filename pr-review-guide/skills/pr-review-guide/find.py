@@ -45,19 +45,8 @@ def could_be(path: Path, found: Identity, wanted: Identity) -> bool:
     return re.search(rf"(?:^|-){re.escape(end)}(?:-|$)", path.stem) is not None
 
 
-def main() -> int:
-    ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    ap.add_argument("--repo", required=True, help="owner/name on GitHub")
-    which = ap.add_mutually_exclusive_group(required=True)
-    which.add_argument("--pr", type=int)
-    which.add_argument("--branch")
-    ap.add_argument("--folder", type=Path, default=Path.home() / "pr-review-guides")
-    args = ap.parse_args()
-    if not re.fullmatch(NAME, args.repo):
-        ap.error("--repo needs the form owner/name")
-    wanted = Identity(args.repo, args.pr or 0, args.branch or "")
-    folder = args.folder.expanduser().resolve()
-
+def find(wanted: Identity, folder: Path) -> tuple[list[Path], list[Path], Path]:
+    """The guides for this work, newest first. Those that could be one. Where a new one goes."""
     pages = dict.fromkeys(
         page.resolve() for root in [folder, *default_roots()] if root.is_dir() for page in html_files(root)
     )
@@ -72,12 +61,26 @@ def main() -> int:
         elif could_be(page, found, wanted):
             unclear.append(page)
     same.sort(key=lambda page: page.stat().st_mtime, reverse=True)
+    return same, ([] if same else unclear), free_path(folder, wanted)
+
+
+def main() -> int:
+    ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    ap.add_argument("--repo", required=True, help="owner/name on GitHub")
+    which = ap.add_mutually_exclusive_group(required=True)
+    which.add_argument("--pr", type=int)
+    which.add_argument("--branch")
+    ap.add_argument("--folder", type=Path, default=Path.home() / "pr-review-guides")
+    args = ap.parse_args()
+    if not re.fullmatch(NAME, args.repo):
+        ap.error("--repo needs the form owner/name")
+    wanted = Identity(args.repo, args.pr or 0, args.branch or "")
+    same, unclear, new = find(wanted, args.folder.expanduser().resolve())
     for index, page in enumerate(same):
         print(f"{'older' if index else 'guide'}  {page}")
-    if not same:
-        for page in unclear:
-            print(f"ask    {page}")
-    print(f"write  {free_path(folder, wanted)}")
+    for page in unclear:
+        print(f"ask    {page}")
+    print(f"write  {new}")
     return 0
 
 

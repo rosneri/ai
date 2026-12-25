@@ -1,5 +1,34 @@
 # Changes
 
+## 0.6.0
+
+You can see what to trust in a guide, and come back to it after new commits. The first rerun of a guide
+from an earlier version reads the whole pull request and writes the guide again. Your questions stay.
+
+- **Sizes, code, line numbers and links come from the pull request by script,** never from the model's
+  memory. Claude writes a short draft, and the tool makes the page from it.
+- **Every guide is checked before you get it.** Parts filled, quotes exact, links valid, every file listed,
+  every diagram drawn. When something is wrong and cannot be fixed, the guide says "not complete" and why.
+- **You see how certain each claim is:** the author says so, seen in the code, or inferred by Claude. "Seen
+  in the code" always names its lines, and a second reader checks these claims before you get the guide.
+- **A rerun covers only what changed in this pull request,** also after a merge from the target branch, a
+  rebase, a force-push or a new target branch. It also reads new comments and an edited description.
+- **You see what is new since you last read,** at the top and at each item, until you mark it as read.
+- **Mark files and items as read.** Marks, questions and your place are kept next to the guide. They stay
+  after a refresh, a rerun, a rename and a restart, in every browser on your computer.
+- **A question is open until you close it.**
+- **A code link opens the right line in your editor,** when your copy has the same code there. Otherwise it
+  opens GitHub. Links to code that was removed show the version before the change.
+- **It works with the pull request you have:** open, draft, merged, closed, from a fork, private, or a
+  branch that has none yet. When it cannot be read, nothing is written, and Claude says why.
+- **Agents read a guide as Markdown** in the order of the page, with links to each item.
+- A guide that you open straight from disk is readable, and says that marks and questions are saved only
+  when you open it from the list.
+
+Making a guide costs more than before, because of the second reader. For a pull request with 14 changed lines it
+is about 160,000 tokens instead of 120,000, for one with 26 files about 215,000 instead of 133,000. It takes as
+long as before. These numbers are from one to three runs each.
+
 ## 0.5.0
 
 The controls of a guide work, and nothing is cut or blank on paper. Refresh your guides to get this

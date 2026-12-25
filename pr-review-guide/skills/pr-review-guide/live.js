@@ -102,6 +102,9 @@
       })
       .then(function (answer) {
         misses = 0;
+        if (data.guide) {
+          document.dispatchEvent(new CustomEvent("prg-now", { detail: answer.saved || "" }));
+        }
         if (stopped) {
           stopped = false;
           bar.hidden = true;
@@ -145,20 +148,49 @@
       const link = ev.target.closest && ev.target.closest("a");
       if (!link || ev.button !== 0 || ev.metaKey || ev.ctrlKey || ev.shiftKey || ev.altKey) return;
       const href = link.getAttribute("href") || link.getAttribute("xlink:href") || "";
-      if (/^(cursor|vscode|vscode-insiders|windsurf):\/\/file\//.test(href)) {
+      const place = link.dataset.at;
+      if (
+        (place && !stopped) ||
+        /^(cursor|vscode|vscode-insiders|windsurf):\/\/file\//.test(href)
+      ) {
         ev.preventDefault();
+        // The list looks at your copy of the code now, and opens the line in your editor. When
+        // that is not possible, the browser shows the line on GitHub.
+        const away = function (reason) {
+          if (!href) {
+            say(reason || "This code is not on GitHub, and not in your copy as it is shown here.");
+            return;
+          }
+          const tab = open(href, "_blank");
+          if (tab) tab.opener = null;
+          else {
+            say(reason || "This code is on GitHub.", "", "Open it", function () {
+              open(href, "_blank", "noopener");
+              bar.hidden = true;
+            });
+          }
+        };
         fetch("/__prg_open?guide=" + data.guide, {
           method: "POST",
           headers: { "X-PRG-Open": "1" },
-          body: href,
+          body: place
+            ? [link.dataset.side || "", place, link.dataset.editor || ""].join("\t")
+            : href,
         })
           .then(function (res) {
             return res.json();
           })
-          .then(function (result) {
-            if (result.answer === "follow") location.href = href;
-            else if (result.answer === "refused") say(result.reason);
-          }, showStopped);
+          .then(
+            function (result) {
+              if (result.answer === "github") away(result.reason);
+              else if (result.answer === "follow") location.href = result.reason || href;
+              else if (result.answer === "refused") say(result.reason);
+            },
+            function () {
+              away();
+              showStopped();
+            },
+          );
       } else if (stopped && href[0] !== "#") {
         const target = new URL(href, location.href);
         if (target.origin === location.origin && target.pathname !== location.pathname) {

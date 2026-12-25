@@ -2,34 +2,19 @@
 // A question belongs to an item. It finds its item again after a rerun or a rebuild.
 (() => {
   const prg = window.prg;
-  const { main, all, make, button, store, say, copy, plain, titleOf, onEscape, putNear } = prg;
-  const KEY = `prg-ask:${prg.page}`;
-  const DRAFT = `prg-ask-draft:${prg.page}`;
-  const EDIT = `prg-ask-edit:${prg.page}`;
+  const { main, all, make, button, say, copy, plain, titleOf, onEscape, putNear, saved } = prg;
+  const draftKeeper = prg.keeper(`prg-ask-draft:${prg.page}`);
+  const editKeeper = prg.keeper(`prg-ask-edit:${prg.page}`);
   const badge = document.getElementById("askbadge");
   const toggle = document.getElementById("askopen");
   const ITEM = ".card:has(h4), tr[id], .step";
 
-  function read(key, otherwise) {
-    try {
-      return JSON.parse(store.get(key)) || otherwise;
-    } catch {
-      return otherwise;
-    }
-  }
-  // Questions from before 0.5.0 have no id.
-  const idOf = ({ id, section, excerpt, question }) =>
-    id || [section, excerpt, question].join("\n");
-  let saving = true;
-  function latest() {
-    if (!saving) return questions;
-    const saved = read(KEY, []);
-    return Array.isArray(saved) ? saved.map((one) => ({ ...one, id: idOf(one) })) : [];
-  }
-  let questions = latest();
+  const isOpen = (question) => !question.closed;
   // Text that was typed and not added or saved yet. It survives Escape and a reload.
-  let draft = read(DRAFT, null);
-  let editing = read(EDIT, null);
+  let draft = draftKeeper.take()[0] || null;
+  let editing = editKeeper.take()[0] || null;
+  draftKeeper.set(draft);
+  editKeeper.set(editing);
 
   // Where a text stands. Spaces do not count, because a selection and the page differ in them.
   const squash = (text) => text.replace(/\s+/g, "");
@@ -69,6 +54,9 @@
   // The item of a question, and whether that is certain.
   function placeOf({ excerpt, ref = {} }) {
     const part = document.getElementById(ref.sectionId || "") || null;
+    // Items keep their address when their title changes.
+    const own = ref.item && ref.anchor ? document.getElementById(ref.anchor) : null;
+    if (own?.matches(ITEM)) return { node: own, sure: true };
     if (ref.item) {
       const name = nameOf(ref.item).slice(0, 80);
       const same = all(ITEM, main).filter((item) => nameOf(titleOf(item)).slice(0, 80) === name);
@@ -87,18 +75,34 @@
     return {
       node: smallest[0] || part || main.querySelector(".step, details.sec") || main,
       sure: false,
+      gone: !smallest.length,
     };
   }
 
-  // The lines of a file that a selection in a diff covers.
+  // The lines of a file that a selection in a diff covers, and whether they were removed.
   function linesOf(range) {
-    const numbers = [range.startContainer, range.endContainer].map((node) => {
+    const rows = [range.startContainer, range.endContainer].map((node) => {
       const row = (node.nodeType === Node.TEXT_NODE ? node.parentElement : node).closest("tr");
-      const cells = row ? all(".line-num2, .line-num1, .d2h-code-side-linenumber", row) : [];
-      return cells.map((cell) => parseInt(cell.textContent, 10)).find(Boolean);
+      const side = row?.closest(".d2h-file-side-diff");
+      const number = (cell, from = row) =>
+        parseInt(from?.querySelector(cell)?.textContent, 10) || 0;
+      if (side) {
+        // Two columns: before and after. A line that stays has its number after the change there.
+        const after = side.nextElementSibling;
+        const other = after?.querySelectorAll("tr")[all("tr", side).indexOf(row)];
+        const stays = !after || row.querySelector(".d2h-cntx");
+        const cell = ".d2h-code-side-linenumber";
+        return {
+          now: stays ? number(cell, after ? other : row) : 0,
+          before: after ? number(cell) : 0,
+        };
+      }
+      return { now: number(".line-num2"), before: number(".line-num1") };
     });
-    const known = numbers.filter(Boolean);
-    return known.length ? [Math.min(...known), Math.max(...known)] : null;
+    const now = rows.map((row) => row.now).filter(Boolean);
+    const known = now.length ? now : rows.map((row) => row.before).filter(Boolean);
+    if (!known.length) return {};
+    return { lines: [Math.min(...known), Math.max(...known)], removed: !now.length };
   }
 
   function reference(range, inside) {
@@ -115,14 +119,20 @@
     const code = inside.closest(".snipwrap")?.querySelector("code[data-file]");
     if (code) {
       ref.file = code.dataset.file;
-      const lines = linesOf(range);
+      const { lines, removed } = linesOf(range);
       if (lines) ref.lines = lines;
+      if (removed) ref.removed = true;
       const link = all("a.file", item || main).find((one) =>
         one.textContent.split(":")[0].endsWith(ref.file),
       );
       const href = link?.getAttribute("href") || "";
+      if (href.startsWith("https://github.com/")) {
+        ref.code =
+          href.replace(/#.*$/, "") +
+          (lines && !removed ? `#L${[...new Set(lines)].join("-L")}` : "");
+      }
       if (/^[a-z-]+:\/\/file\//.test(href)) {
-        ref.editor = href.replace(/:\d+$/, "") + (lines ? `:${lines[0]}` : "");
+        ref.editor = href.replace(/:\d+$/, "") + (lines && !removed ? `:${lines[0]}` : "");
       }
     }
     return ref;
@@ -143,7 +153,7 @@
   // The questions as text.
   function where({ section, ref = {} }) {
     const lines = ref.lines ? `:${[...new Set(ref.lines)].join("-")}` : "";
-    const file = ref.file ? `${ref.file}${lines}, ` : "";
+    const file = ref.file ? `${ref.file}${lines}${ref.removed ? " (removed lines)" : ""}, ` : "";
     return file + section + (ref.item ? ` > ${ref.item.replace(LEVEL, "")}` : "");
   }
   function pageLink(question) {
@@ -162,6 +172,7 @@
         ...(placeOf(question).sure
           ? []
           : ["Check the place: the guide changed since this question."]),
+        ...(question.ref?.code ? [`Code: ${question.ref.code}`] : []),
         ...(question.ref?.editor ? [`Editor: ${question.ref.editor}`] : []),
       ].join("\n  ");
     return `## Questions on ${document.title}\n\n${list.map(one).join("\n")}`;
@@ -182,32 +193,21 @@
   document.body.append(tip, box, panel);
 
   function show() {
-    badge.textContent = questions.length;
+    badge.textContent = saved.questions().filter(isOpen).length;
     if (!panel.hidden) list();
   }
 
-  // Another tab can hold the same guide, so every change starts from what is saved now.
-  function change(how) {
-    questions = how(latest());
-    const before = saving;
-    saving = store.set(KEY, JSON.stringify(questions));
-    if (before && !saving) {
-      say("This browser does not save questions for this page. Copy them before you close it.", {
-        seen: true,
-      });
-    }
-    show();
-  }
-  const update = (ids, values) =>
-    change((saved) => saved.map((one) => (ids.includes(one.id) ? { ...one, ...values } : one)));
+  const update = (ids, values) => {
+    for (const id of ids) saved.change({ do: "ask", question: { id, ...values } });
+  };
 
   function keepDraft(next) {
     draft = next;
-    store.set(DRAFT, JSON.stringify(draft));
+    draftKeeper.set(draft);
   }
   function keepEdit(next) {
     editing = next;
-    store.set(EDIT, JSON.stringify(editing));
+    editKeeper.set(editing);
   }
 
   function write(place) {
@@ -227,8 +227,8 @@
       const added = { id, section, excerpt, question: text.value.trim(), ref };
       done();
       getSelection().removeAllRanges();
-      change((saved) => [...saved, added]);
-      say(`Question added. ${questions.length} in total.`, { seen: true });
+      saved.change({ do: "ask", question: added });
+      say(`Question added. ${saved.questions().filter(isOpen).length} open.`, { seen: true });
     };
     text.onkeydown = (event) => {
       if (event.key === "Enter" && (event.metaKey || event.ctrlKey)) add();
@@ -318,29 +318,35 @@
   }
 
   function controls(question) {
-    const link = question.ref?.editor;
+    const link = question.ref?.code || question.ref?.editor;
     return make(
       "div",
       { className: "row" },
       button("Go to", () => goTo(question)),
-      link ? make("a", { className: "btn", href: link, textContent: "Open in editor" }) : null,
+      link ? make("a", { className: "btn", href: link, textContent: "Open the code" }) : null,
       button("Copy", (event) => copyThese([question], event.currentTarget)),
       button("Edit", () => {
         keepEdit({ id: question.id, text: question.question });
         list();
         panel.querySelector("textarea").focus();
       }),
-      button("Delete", () => change((saved) => saved.filter((one) => one.id !== question.id))),
+      button(question.closed ? "Open again" : "Close question", () =>
+        update([question.id], { closed: !question.closed }),
+      ),
+      button("Delete", () => saved.change({ do: "delete", id: question.id })),
     );
   }
 
   function item(question) {
-    const unsure = "Check the place: the guide changed.";
+    const { sure, gone } = placeOf(question);
+    const unsure = gone
+      ? "What this is about is not in the guide any more."
+      : "Check the place: the guide changed.";
     return make(
       "div",
       { className: "item" },
       make("div", { className: "sec", textContent: where(question) }),
-      placeOf(question).sure ? null : make("div", { className: "unsure", textContent: unsure }),
+      sure ? null : make("div", { className: "unsure", textContent: unsure }),
       make("blockquote", { textContent: question.excerpt }),
       ...(editing?.id === question.id
         ? editor(question)
@@ -352,7 +358,10 @@
   function list() {
     const typing = panel.contains(document.activeElement) ? document.activeElement : null;
     const caret = typing?.selectionStart;
-    const left = questions.filter((question) => !question.copied);
+    const questions = saved.questions();
+    const open = questions.filter(isOpen);
+    const closed = questions.filter((question) => question.closed);
+    const left = open.filter((question) => !question.copied);
     const close = button("Close", () => {
       panel.hidden = true;
       toggle.focus();
@@ -361,11 +370,11 @@
       title: "Copy the questions that are not copied yet",
       disabled: !left.length,
     });
-    const copyAll = button("Copy all again", (event) => copyThese(questions, event.currentTarget), {
-      hidden: !questions.some((question) => question.copied),
+    const copyAll = button("Copy all again", (event) => copyThese(open, event.currentTarget), {
+      hidden: !open.some((question) => question.copied),
     });
     panel.replaceChildren(
-      make("b", { textContent: `Questions (${questions.length})` }),
+      make("b", { textContent: `Open questions (${open.length})` }),
       draft && box.hidden
         ? make(
             "div",
@@ -376,13 +385,21 @@
           )
         : "",
       ...(questions.length || draft
-        ? questions.map(item)
+        ? open.map(item)
         : [
             make("p", {
               className: "note",
               textContent: "Select text in the guide, then Ask more or Alt+Q.",
             }),
           ]),
+      closed.length
+        ? make(
+            "details",
+            { className: "more", open: panel.querySelector("details")?.open || false },
+            make("summary", { textContent: `Closed (${closed.length})` }),
+            ...closed.map(item),
+          )
+        : "",
       make("div", { className: "row foot" }, copyNew, copyAll, close),
     );
     if (typing?.matches("textarea")) {
@@ -422,13 +439,7 @@
     else say("Select some text in the guide first, then press Alt+Q.", { seen: true });
   });
 
-  // Another tab with the same guide changed the questions.
-  addEventListener("storage", (event) => {
-    if (event.key !== KEY) return;
-    questions = latest();
-    show();
-  });
-
-  badge.textContent = questions.length;
+  document.addEventListener("prg-saved", show);
+  show();
   if (draft) say("Your unfinished question is kept. Press Alt+Q to go on with it.", { seen: true });
 })();
