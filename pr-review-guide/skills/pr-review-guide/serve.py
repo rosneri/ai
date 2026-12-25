@@ -33,11 +33,12 @@ import catalog
 import markdown
 import reader
 import running
+import share
 from catalog import guide_id, saved_file
 from editor import open_link
-from guides import SKILL, default_roots, html_files, looks_like_guide, review_in, state_dir, tool_version, write_whole
+from guides import SKILL, default_roots, html_files, is_copy, looks_like_guide, review_in, state_dir, tool_version, write_whole
 from identity import identity_of
-from opening import open_place
+from opening import open_place, open_proof
 from page import LIBRARY_URL, VENDOR, list_page, own_scripts, policy, problem_page, template
 from refresh import RefreshError, restamp
 
@@ -49,6 +50,7 @@ USED_PATH = "/__prg_used"
 SAVED_PATH = "/__prg_saved"
 HIDE_PATH = "/__prg_hide"
 OPEN_PATH = "/__prg_open"
+COPY_PATH = "/__prg_copy"
 OPEN_HEADER = "X-PRG-Open"
 WORKSPACE_FIRST_NOTE = '<span class="note">Open the workspace first, then file links open inside it.</span>'
 PROBLEMS = {
@@ -113,26 +115,31 @@ def add(path: Path) -> None:
         note(f"The list cannot remember this guide for the next time. {err.strerror}: {err.filename}")
 
 
-_looks: dict[Path, tuple[tuple[int, int, int], bool]] = {}
+_looks: dict[Path, tuple[tuple[int, int, int], str]] = {}
 
 
-def is_guide(path: Path) -> bool:
-    """Whether a page is a review guide. Read again only when the file changes."""
+def look_at(path: Path) -> str:
+    """Whether a page is a "guide", a "copy" to send or "other". Read again only when the file changes."""
     try:
         stat = path.stat()
         key = (stat.st_mtime_ns, stat.st_ctime_ns, stat.st_size)
-        if _looks.get(path, (None, False))[0] != key:
-            _looks[path] = (key, looks_like_guide(path.read_text(encoding="utf-8", errors="replace")))
+        if _looks.get(path, (None, ""))[0] != key:
+            page = path.read_text(encoding="utf-8", errors="replace")
+            _looks[path] = (key, "copy" if is_copy(page) else "guide" if looks_like_guide(page) else "other")
     except OSError:
-        return False
+        return "other"
     return _looks[path][1]
+
+
+def is_guide(path: Path) -> bool:
+    return look_at(path) == "guide"
 
 
 def review_files() -> list[Path]:
     """Every page in the usual folders, and the guides the user added."""
     files: dict[Path, None] = {}
     for root in default_roots():
-        files.update(dict.fromkeys(page.resolve() for page in html_files(root)))
+        files.update(dict.fromkeys(page for page in map(Path.resolve, html_files(root)) if look_at(page) != "copy"))
     for path in added():
         pages = html_files(path) if path.is_dir() else [path]
         files.update(dict.fromkeys(page for page in map(Path.resolve, pages) if is_guide(page)))
@@ -384,7 +391,7 @@ class GuideHandler(BaseHTTPRequestHandler):
         # The custom header forces a preflight, so another site cannot send this request.
         parsed = urlparse(self.path)
         path = parsed.path
-        if path not in (OPEN_PATH, USED_PATH, SAVED_PATH, HIDE_PATH) or not self.headers.get(OPEN_HEADER) or not self._own_name():
+        if path not in (OPEN_PATH, USED_PATH, SAVED_PATH, HIDE_PATH, COPY_PATH) or not self.headers.get(OPEN_HEADER) or not self._own_name():
             self.send_error(403, "Forbidden")
             return
         self.server.used()
@@ -408,6 +415,14 @@ class GuideHandler(BaseHTTPRequestHandler):
                 self._json({"answer": "refused", "reason": f"{err}."})
             return
         page = guide.read_text(encoding="utf-8", errors="replace")
+        if path == COPY_PATH:
+            try:
+                share.copy_of(page, guide)
+            except share.NoCopy as err:
+                self._json({"reason": f"No copy can be made: {err}."})
+                return
+            self._json({"warning": share.who_sees(identity_of(page))})
+            return
         if path == SAVED_PATH:
             self._save(reader.file_for(guide, page), asked)
             return
@@ -416,7 +431,10 @@ class GuideHandler(BaseHTTPRequestHandler):
             answer, reason = open_link(asked, repo)
         else:
             side, place, link = (asked.split("\t") + ["", ""])[:3]
-            answer, reason = open_place(page, place, side == "old", repo, link)
+            if side == "proof":
+                answer, reason = open_proof(page, place, repo)
+            else:
+                answer, reason = open_place(page, place, side == "old", repo, link)
         self._json({"answer": answer, "reason": reason})
 
     def _save(self, file: Path, asked: str) -> None:
@@ -452,6 +470,9 @@ class GuideHandler(BaseHTTPRequestHandler):
         if path == SAVED_PATH:
             guide = find_guide(parse_qs(parsed.query).get("guide", [""])[0])
             self._json(saved_in(guide) if guide else {"reason": "The guide is not in the list any more."})
+            return
+        if path == COPY_PATH:
+            self._copy(parse_qs(parsed.query).get("guide", [""])[0])
             return
         if path == running.STATUS_PATH:
             self._json(
@@ -500,13 +521,31 @@ class GuideHandler(BaseHTTPRequestHandler):
         # The version is in the name, so a copy in the browser never goes stale.
         self._send(200, "text/javascript; charset=utf-8", file.read_bytes(), "max-age=31536000, immutable")
 
-    def _send(self, status: int, content_type: str, data: bytes, keep: str = "no-store", rules: str = "") -> None:
+    def _copy(self, ident: str) -> None:
+        """A copy to send, as a file for the browser to keep. The page asked before who may see the code."""
+        self.server.used()
+        guide = find_guide(ident)
+        if guide is None:
+            self.send_error(404, "Guide not found")
+            return
+        try:
+            page = guide.read_text(encoding="utf-8", errors="replace")
+            data = share.copy_of(page, guide).encode("utf-8", "replace")
+        except (OSError, share.NoCopy) as err:
+            self.send_error(500, "No copy could be made", f"{err}")
+            return
+        name = share.name_for(identity_of(page), guide)
+        self._send(200, "text/html; charset=utf-8", data, save_as=name)
+
+    def _send(self, status: int, content_type: str, data: bytes, keep: str = "no-store", rules: str = "", save_as: str = "") -> None:
         self.send_response(status)
         self.send_header("Content-Type", content_type)
         self.send_header("Content-Length", str(len(data)))
         self.send_header("Cache-Control", keep)
         if rules:
             self.send_header("Content-Security-Policy", rules)
+        if save_as:
+            self.send_header("Content-Disposition", f'attachment; filename="{save_as}"')
         self.end_headers()
         self.wfile.write(data)
 
@@ -626,6 +665,8 @@ def target_of(path: Path | None) -> Path | None:
     path = path.expanduser().resolve()
     if not path.exists():
         raise SystemExit(f"No such file or folder: {path}")
+    if path.is_file() and look_at(path) == "copy":
+        raise SystemExit(f"This is a copy that was made to be sent. Open the file itself in a browser: {path}")
     if path.is_file() and not (path.suffix == ".html" and is_guide(path)):
         raise SystemExit(f"Not a review guide: {path}")
     return path

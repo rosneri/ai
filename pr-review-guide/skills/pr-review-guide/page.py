@@ -13,7 +13,7 @@ from guides import SKILL, tool_version
 DESIGN = SKILL / "design"
 # In the order they run. The first one runs before the page is drawn.
 SCRIPTS = (
-    "theme", "core", "saved", "order", "peek", "open", "views", "marks", "first", "code", "diagrams", "questions", "keys", "reading"
+    "theme", "core", "saved", "order", "peek", "open", "views", "marks", "first", "code", "diagrams", "questions", "keys", "reading", "send"
 )  # fmt: skip
 VENDOR = SKILL / "vendor"
 # Next to a guide opened from disk. The list serves them from LIBRARY_URL.
@@ -89,17 +89,28 @@ def own_scripts(text: str) -> str:
     )
 
 
-def build(main: str, title: str, text: str, library: str = f"{LIBRARY_FOLDER}/", policed: bool = True, remembered: str = "") -> str:
+def build(
+    main: str,
+    title: str,
+    text: str,
+    library: str = f"{LIBRARY_FOLDER}/",
+    policed: bool = True,
+    remembered: str = "",
+    more: str = "",
+    marks: str = "",
+) -> str:
     """The page. `text` comes from template(). With policed, the page carries its own rules.
 
-    `remembered` is the guide's record (record.py). It stands after the review.
+    `remembered` is the guide's record (record.py). It stands after the review. `more` stands before
+    the scripts, and `marks` says which scripts besides this tool's own may run (share.py).
     """
     head = f'data-prg-chrome="{design(text)}" data-prg-lib="{library}"'
     page = text.replace('data-prg-chrome=""', head, 1)
     if policed:
-        rules = f'<meta http-equiv="Content-Security-Policy" content="{policy(own_scripts(text))}" />'
+        allowed = f"{own_scripts(text)} {marks}".strip()
+        rules = f'<meta http-equiv="Content-Security-Policy" content="{policy(allowed)}" />'
         page = page.replace('<meta charset="utf-8" />', f'<meta charset="utf-8" />\n    {rules}', 1)
-    page = swap(r"<main\b[^>]*>.*</main>", main + remembered, page)
+    page = swap(r"<main\b[^>]*>.*</main>", main + remembered + more, page)
     return swap(r"<title>.*?</title>", title, page) if title else page
 
 

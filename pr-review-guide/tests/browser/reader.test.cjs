@@ -197,7 +197,7 @@ test("a question that was copied and deleted at once stays deleted", async () =>
   const page = await open();
   for (const question of ["One?", "Two?"]) await ask(page, ".step:visible li", question);
   await button(page, "Questions 2").click();
-  await button(page, "Copy").first().click();
+  await button(page, "Copy for Claude").first().click();
   await button(page, "Delete").first().click();
   await button(page, "Questions 1").waitFor();
   await page.waitForTimeout(1500);

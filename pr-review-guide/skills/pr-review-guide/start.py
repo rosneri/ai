@@ -37,9 +37,10 @@ import draft
 import record
 from content import digest
 from facts import NoFacts, gather, has
-from find import find
+from find import elsewhere, find
 from finish import built, claims, finish, report
-from guides import read_whole, state_dir, tool_version
+from proofs import proofs_of
+from guides import new_guides_folder, read_whole, state_dir, tool_version
 from identity import Identity, identity_of
 from shape import NEEDS, in_parts, moves_in, shape_of, weaker_tests
 from source import NoCode, clean, git
@@ -106,6 +107,8 @@ def about(facts: dict) -> list[str]:
         lines.append(f"from a fork   {facts['fork']}")
     lines.append("size          " + ", ".join(f"{kind} {n} files +{a}/-{r}" for kind, (n, a, r) in size.items() if n))
     lines.append(f"tickets       {', '.join(facts['tickets']) or 'none linked. The guide says so by itself'}")
+    for one in facts.get("proofs", []):
+        lines.append(f"proof         {one.get('url') or one['path']}  (the first screen links to it by itself)")
     if facts["not_committed"]:
         lines.append(f"note          {facts['not_committed']} changed files here are not committed. The guide does not cover them")
     return lines
@@ -157,6 +160,7 @@ def form_of(facts: dict, old: dict, full: bool) -> None:
     facts["shape"] = shape_of(facts["files"], full or was == "full")
     facts["parts"] = facts["shape"] != "short" and in_parts(facts["files"])
     facts["moves"], facts["weaker"] = moves_in(facts), weaker_tests(facts)
+    facts["proofs"] = proofs_of(facts)
 
 
 def hints(facts: dict) -> list[str]:
@@ -276,7 +280,7 @@ def main() -> int:
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("ref", nargs="?", default="")
     ap.add_argument("--repo", default="", help=argparse.SUPPRESS)
-    ap.add_argument("--folder", type=Path, default=Path.home() / "pr-review-guides", help=argparse.SUPPRESS)
+    ap.add_argument("--folder", type=Path, default=new_guides_folder(), help=argparse.SUPPRESS)
     ap.add_argument("--guide", type=Path, help=argparse.SUPPRESS)
     ap.add_argument("--again", action="store_true", help=argparse.SUPPRESS)
     ap.add_argument("--scratch", action="store_true", help=argparse.SUPPRESS)
@@ -325,7 +329,7 @@ def main() -> int:
             gaps = old["problems"]  # The draft says what to look at.
         if not (files_changed or look or new_comments or edited or about_it or gaps or args.again):
             gone_by = f", now at commit {facts['head'][:10]}" if old["head"] != facts["head"] else ""
-            page_path, problems, drawn = finish(facts, text)
+            page_path, problems, drawn = finish(facts, text, same_age=True)
             print("\n".join(lines))
             print(f"\nNOTHING CHANGED in the pull request since the guide{gone_by}. The guide is up to date.")
             report(page_path, problems, drawn)
@@ -364,6 +368,8 @@ def main() -> int:
             lines += ["", f"WRITE THE GUIDE AGAIN, from the whole pull request: {why}.", f"The old one is {guide}"]
         else:
             lines += ["", f"NEW GUIDE, it goes to {new_path}"]
+            for one in elsewhere(Identity(facts["name"], facts["number"], "" if facts["number"] else facts["branch"])):
+                lines.append(f"OLD GUIDE of the same pull request in a folder that folders.txt does not name: {one}. Tell the user. --guide uses it")
         lines.append("Fill in the draft. content.md explains every form.")
 
     place = state_dir() / "drafts"

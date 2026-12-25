@@ -70,6 +70,7 @@
       node.matches("details") ? null : ask,
       mark,
     );
+    if (prg.isCopy) return { node, name, label, mark };
     if (node.matches(".step, .card, details")) place.after(box);
     else place.append(box);
     return { node, name, label, mark };
@@ -149,8 +150,9 @@
   }
 
   if (!saved.onDisk) {
-    const text =
-      "You opened the file itself. To keep marks, notes and questions, open it from the list of guides: ask Claude to show your review guides.";
+    const text = prg.isCopy
+      ? "This is a copy of a guide that Claude wrote for a person who reviews this pull request. It can be wrong, and it does not follow later changes."
+      : "You opened the file itself. To keep marks, notes and questions, open it from the list of guides: ask Claude to show your review guides.";
     document.getElementById("start").append(make("p", { className: "note", textContent: text }));
   }
   document.addEventListener("prg-saved", paint);

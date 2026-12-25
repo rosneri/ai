@@ -5,7 +5,7 @@ Usage:
   python3 find.py --repo OWNER/NAME (--pr NUMBER | --branch NAME) [--folder FOLDER]
 
 FOLDER is where a new guide goes, ~/pr-review-guides by default. The usual
-folders are searched too. Each line of the output starts with a word:
+folders (README.md) are searched too. Each line of the output starts with a word:
 
   guide  PATH    the guide for this work. Update this one
   older  PATH    an earlier guide for the same work. Leave it
@@ -19,7 +19,7 @@ import argparse
 import re
 from pathlib import Path
 
-from guides import default_roots, html_files, looks_like_guide
+from guides import default_roots, html_files, left_behind, looks_like_guide, new_guides_folder
 from identity import NAME, Identity, identity_of
 
 
@@ -64,13 +64,19 @@ def find(wanted: Identity, folder: Path) -> tuple[list[Path], list[Path], Path]:
     return same, ([] if same else unclear), free_path(folder, wanted)
 
 
+def elsewhere(wanted: Identity) -> list[Path]:
+    """Guides for this work in the usual folders, when the user's own list of folders leaves those out."""
+    pages = [page for root in left_behind() for page in html_files(root)]
+    return [page for page in pages if identity_of(page.read_text(encoding="utf-8", errors="replace")).key == wanted.key]
+
+
 def main() -> int:
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--repo", required=True, help="owner/name on GitHub")
     which = ap.add_mutually_exclusive_group(required=True)
     which.add_argument("--pr", type=int)
     which.add_argument("--branch")
-    ap.add_argument("--folder", type=Path, default=Path.home() / "pr-review-guides")
+    ap.add_argument("--folder", type=Path, default=new_guides_folder())
     args = ap.parse_args()
     if not re.fullmatch(NAME, args.repo):
         ap.error("--repo needs the form owner/name")

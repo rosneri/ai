@@ -24,6 +24,7 @@ class NoFacts(Exception):
     """The pull request cannot be read. The message says why, for the user."""
 
 
+HUNK = re.compile(r"^@@ -\d+(?:,\d+)? \+(\d+)(?:,(\d+))? @@", re.M)
 PULL_URL = re.compile(rf"(?:https?://)?github\.com/({NAME})/pull/(\d+)")
 REMOTE = re.compile(r"github\.com[:/]([^/]+/[^/]+?)(?:\.git)?/?$")
 FORMAT = 2
@@ -206,6 +207,16 @@ def fetch(folder: str, repo: str, *names: str) -> None:
             pass  # What is missing is reported by whoever needs it.
 
 
+def shown_lines(folder: str, start: str, head: str, count: int) -> list[list[list[int]]]:
+    """For each changed file, the lines that a pull request page shows: the changes and three lines around them."""
+    text = git(folder, "diff", "-M", "--no-color", "--no-ext-diff", "--no-textconv", "-U3", start, head)
+    parts = re.split(r"^diff --git ", text, flags=re.M)[1:]
+    if len(parts) != count:  # A file that became a link is in there twice.
+        return []
+    spans = [[(int(first), int(size or 1)) for first, size in HUNK.findall(part)] for part in parts]
+    return [[[first, first + size - 1] for first, size in one if size] for one in spans]
+
+
 def files_of(folder: str, start: str, head: str) -> list[dict]:
     """Every changed file: how, how much, what kind, and a mark for the pull request's own lines."""
     names = git(folder, "diff", "-M", "--no-ext-diff", "--name-status", "-z", start, head).split("\0")
@@ -261,7 +272,10 @@ def files_of(folder: str, start: str, head: str) -> list[dict]:
         found.append((state, names[index + 1] if moved else "", names[index + 2 if moved else index + 1]))
         index += 3 if moved else 2
     with ThreadPoolExecutor(8) as pool:  # Each waits for git.
-        return list(pool.map(lambda one: entry_of(*one), found))
+        entries = list(pool.map(lambda one: entry_of(*one), found))
+    for entry, lines in zip(entries, shown_lines(folder, start, head, len(found))):
+        entry["shown"] = lines
+    return entries
 
 
 def own_mark(folder: str, start: str, head: str, path: str, was: str = "", hidden: bool = False) -> str:
@@ -449,6 +463,8 @@ def gather(ref: str, copy: str = "") -> dict:
     link = PULL_URL.search(ref)
     if link:
         return of_pull(link.group(1), int(link.group(2)), copy)
+    if re.match(r"https?://", ref):
+        raise NoFacts("this is not the address of a pull request on github.com. No other place works yet")
     repo = repo_of(folder)
     if re.fullmatch(r"#?\d+", ref):
         if not repo:

@@ -72,6 +72,24 @@ def open_old(page: str, link: str, repo: str) -> tuple[str, str]:
     return ("github", reason) if answer == "refused" else (answer, place)
 
 
+def open_proof(page: str, path: str, repo: str) -> tuple[str, str]:
+    """Open the summary of a proof in the user's copy. Only one that the guide names, and never its player."""
+    remembered = record.read(page)
+    known = [one["path"] for one in remembered.get("proofs", []) if one["kind"] == "disk"]
+    if path not in known:
+        return "refused", "The guide names no such proof."
+    file = Path(remembered["folder"]) / path / "summary.md"
+    if not file.is_file():
+        return "refused", f"This proof is not on this computer any more: {file.parent}"
+    scheme = remembered.get("editor") or editor_here()
+    if not scheme:
+        return "refused", f"Your editor is not known. The proof is in {file.parent}"
+    link = f"{scheme}://file{quote(str(file))}"
+    local = repo.startswith("local/")
+    answer, reason = open_link(link, "" if local else repo, remembered["folder"] if local else "")
+    return answer, link if answer == "follow" else reason
+
+
 def open_place(page: str, text: str, old: bool, repo: str, link: str = "") -> tuple[str, str]:
     """Open a place of a guide. The answer is "opened", "follow" and a link, or "github" and the reason."""
     remembered = record.read(page)

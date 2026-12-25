@@ -148,7 +148,8 @@
       const link = ev.target.closest && ev.target.closest("a");
       if (!link || ev.button !== 0 || ev.metaKey || ev.ctrlKey || ev.shiftKey || ev.altKey) return;
       const href = link.getAttribute("href") || link.getAttribute("xlink:href") || "";
-      const place = link.dataset.at;
+      const proof = link.dataset.proof;
+      const place = proof || link.dataset.at;
       if (
         (place && !stopped) ||
         /^(cursor|vscode|vscode-insiders|windsurf):\/\/file\//.test(href)
@@ -174,7 +175,9 @@
           method: "POST",
           headers: { "X-PRG-Open": "1" },
           body: place
-            ? [link.dataset.side || "", place, link.dataset.editor || ""].join("\t")
+            ? [proof ? "proof" : link.dataset.side || "", place, link.dataset.editor || ""].join(
+                "\t",
+              )
             : href,
         })
           .then(function (res) {
@@ -202,6 +205,15 @@
     },
     true,
   );
+
+  // A place that has no address on GitHub still opens in the editor, also with the keyboard.
+  document.querySelectorAll("a:is([data-at], [data-proof]):not([href])").forEach(function (link) {
+    link.tabIndex = 0;
+    link.setAttribute("role", "link");
+    link.addEventListener("keydown", function (event) {
+      if (event.key === "Enter") link.click();
+    });
+  });
 
   document.addEventListener("visibilitychange", function () {
     if (!document.hidden) check();

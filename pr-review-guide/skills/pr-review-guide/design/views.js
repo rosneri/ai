@@ -10,7 +10,7 @@
     story: "Story",
     technical: "Technical",
     detailed: "Detailed",
-    end: "What is open",
+    end: prg.isCopy ? "Risks and questions" : "What is open",
   };
   const FOR = {
     lesson: "The ground, for a newcomer",

@@ -11,7 +11,8 @@ python3 refresh.py PATH
 ```
 
 `PATH` is a guide file or a `reviews/` folder. No PATH refreshes
-`~/Developer/tickets/*/reviews/*.html` and `~/pr-review-guides/*.html`.
+the guides in the usual folders: `~/pr-review-guides/` and `~/Developer/tickets/*/reviews/`, or the user's own
+([README](../../README.md)). A copy to send is not a guide, so it stays as it is.
 
 - Keeps `<title>` and `<main>`.
 - Replaces everything around the review with the current design, from [design/](design/).

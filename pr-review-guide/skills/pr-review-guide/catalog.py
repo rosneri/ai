@@ -9,7 +9,7 @@ from pathlib import Path
 import reader
 import record
 from first import some
-from guides import review_in
+from guides import review_in, ticket_of
 from identity import identity_of, plain
 from protect import hide_secrets
 
@@ -31,14 +31,6 @@ def review_of(path: Path) -> str:
         return "overview"
     match = REVIEW_FILE.match(path.name)
     return f"{match.group(1)}-{match.group(2)}" if match else path.stem
-
-
-def ticket_of(path: Path) -> str:
-    parts = path.parts
-    if "tickets" in parts and path.parent.name == "reviews":
-        at = parts.index("tickets") + 1
-        return parts[at] if at < len(parts) else ""
-    return ""
 
 
 def seen(value: str) -> str:

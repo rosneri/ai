@@ -1,6 +1,6 @@
 // The keys that work in a guide, in one place.
 (() => {
-  const { make, button } = window.prg;
+  const { make, button, isCopy } = window.prg;
   const KEYS = [
     ["→ and ←", "The next and the previous step or section"],
     ["Alt+Q", "Ask about the selected text, or about the item with the focus"],
@@ -10,7 +10,7 @@
     ["Ctrl+P or ⌘P", "Print the whole guide"],
     ["?", "Show this"],
   ];
-  const rows = KEYS.flatMap(([key, text]) => [
+  const rows = KEYS.filter(([key]) => key !== "Alt+Q" || !isCopy).flatMap(([key, text]) => [
     make("dt", {}, make("kbd", { textContent: key })),
     make("dd", { textContent: text }),
   ]);

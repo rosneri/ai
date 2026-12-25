@@ -119,29 +119,50 @@
     const rest = others.filter((item) => !prg.isRead(item));
     const mine = saved.questions().filter((one) => !one.closed);
     const nothing = (text) => make("p", { className: "note", textContent: text });
+    const files = prg.isCopy
+      ? [
+          make("h3", { textContent: `Files to read closely (${closely.length})` }),
+          listOf(closely.map(fileRow)) || nothing("The guide names none."),
+          folded(
+            "rest",
+            some(others.length, "other file or group", "other files and groups"),
+            others.map(fileRow),
+          ),
+        ]
+      : [
+          make("h3", {
+            textContent: `Files to read closely that you did not mark as read (${unread.length})`,
+          }),
+          listOf(unread.map(fileRow)) ||
+            nothing(closely.length ? "All are marked as read." : "The guide names none."),
+          folded(
+            "rest",
+            `${some(rest.length, "other file or group", "other files and groups")} not marked as read`,
+            rest.map(fileRow),
+          ),
+          make("h3", { textContent: `Your open questions (${mine.length})` }),
+          listOf(mine.map(prg.questionRow)) ||
+            nothing("Select text anywhere, or press Ask on an item, to add one."),
+        ];
     open.replaceChildren(
       ...[
-        make("h3", { textContent: `Open risks (${left.length})` }),
+        make("h3", {
+          textContent: `${prg.isCopy ? "Risks that the guide names" : "Open risks"} (${left.length})`,
+        }),
         listOf(left.map(riskRow)) ||
           nothing(
             risks.length ? "You closed each one." : "The guide names none of medium or higher.",
           ),
         folded("closed", `Closed by you (${done.length})`, done.map(riskRow)),
-        make("h3", {
-          textContent: `Files to read closely that you did not mark as read (${unread.length})`,
-        }),
-        listOf(unread.map(fileRow)) ||
-          nothing(closely.length ? "All are marked as read." : "The guide names none."),
-        folded(
-          "rest",
-          `${some(rest.length, "other file or group", "other files and groups")} not marked as read`,
-          rest.map(fileRow),
-        ),
-        make("h3", { textContent: `Your open questions (${mine.length})` }),
-        listOf(mine.map(prg.questionRow)) ||
-          nothing("Select text anywhere, or press Ask on an item, to add one."),
+        ...files,
         asks.length ? make("h3", { textContent: "What the guide would ask the author" }) : null,
-        listOf(asks.map((one) => make("li", { innerHTML: one.innerHTML }))),
+        listOf(
+          asks.map((one) => {
+            const row = make("li", { innerHTML: one.innerHTML });
+            if (!prg.isCopy) row.append(" ", prg.takeOver(one));
+            return row;
+          }),
+        ),
       ].filter(Boolean),
     );
     const link = inside && all("a", open).find((one) => one.hash === inside.link.hash);
@@ -165,15 +186,15 @@
     textContent: "Notes and marks are saved only when you open this guide from the list.",
   });
   endScreen.append(
-    make("h2", { textContent: "What is open" }),
+    make("h2", { textContent: prg.isCopy ? "Risks and questions" : "What is open" }),
     make("p", {
       className: "note",
-      textContent:
-        "A risk stays open until you close it or a later version of the guide finds it fixed. The decision about this pull request is yours.",
+      textContent: prg.isCopy
+        ? "The risks, files and questions of this guide. It does not say whether to approve."
+        : "A risk stays open until you close it or a later version of the guide finds it fixed. The decision about this pull request is yours.",
     }),
     open,
-    make("h3", {}, label),
-    saved.onDisk ? note : without,
+    ...(prg.isCopy ? [] : [make("h3", {}, label), saved.onDisk ? note : without]),
   );
   prg.startEnd = () => {
     if (prg.views.length > 1) {

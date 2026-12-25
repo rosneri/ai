@@ -1,5 +1,22 @@
 # Changes
 
+## 0.8.0
+
+Other people can use the PR guide, and you can hand a guide on.
+
+- **A copy to send:** one file that opens on any computer, with its diagrams and code, without internet. It leaves out your
+  questions, notes and marks, and the paths on your computer. Links go to GitHub. You are warned first when the pull request
+  is private, or when that is not known. Press "Copy to send" in a guide, or ask Claude.
+- **Questions ready for the pull request:** "Copy for the PR" gives you the text of a comment, with a link to the lines in the
+  pull request. The button for Claude is now called "Copy for Claude". Questions that the guide would ask the author can join your list.
+- **A link to the recorded proof,** when the pull request links to one, holds one, or when one of its commits was recorded in
+  your copy of the code. A click on one in your copy opens its summary in your editor.
+- **Your own folders:** write them into `~/.config/pr-review-guide/folders.txt`. Without that file nothing changes.
+- **A [README](README.md)** for somebody who has never seen the tool, with the guide of a real pull request.
+- Links to code that is only on your computer also work with the keyboard.
+- Looking again at a pull request that did not change leaves the guide where it is in the list, and makes no version of it.
+- In the table of changes, "Seen in the code" stands at the change it is about, not at the risk.
+
 ## 0.7.0
 
 A guide says first what decides the review, and it is as long as the pull request needs. The first rerun of a
