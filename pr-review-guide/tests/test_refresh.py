@@ -14,7 +14,9 @@ def old_design(html: str) -> str:
     return html.replace('data-prg-chrome=""', 'data-prg-chrome="old"').replace("</head>", "<style>/* earlier design */</style></head>", 1)
 
 
-main_of = review_in
+def main_of(html: str) -> str:
+    """The review, without where its code links go. Those change with the design."""
+    return re.sub(r'<a (class="[^"]*") href="(?:cursor://file|https://github.com/acme/api/blob)/[^>]*>', r"<a \1>", review_in(html))
 
 
 class Refresh(ToolCase):
@@ -90,7 +92,7 @@ class Refresh(ToolCase):
         self.assertIn("Content-Security-Policy", path.read_text(encoding="utf-8"))
 
     def test_a_named_page_that_stays_without_protection_is_a_failure(self) -> None:
-        template = (SKILL / "template.html").read_text(encoding="utf-8")
+        template = (Path(__file__).parent / "guide-0.5.html").read_text(encoding="utf-8")
         done = self.run_tool("refresh.py", self.page("guide-api-1.html", template))
         self.assertEqual(done.returncode, 1)
         self.assertIn("no protection", done.stderr)

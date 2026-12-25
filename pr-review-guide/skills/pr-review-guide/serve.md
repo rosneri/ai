@@ -1,6 +1,7 @@
 # Preview server
 
-Open guides from the list. A guide opened straight from disk works too, without the list's extras.
+Open guides from the list. A guide opened straight from disk is readable, but it saves no marks, questions or place,
+and its links into the code go to GitHub. The page says so.
 
 One catalog server serves every local review. After the HTML is written:
 
@@ -46,12 +47,16 @@ The page has copy buttons for two prompts. The user replaces `WHAT` before pasti
 - When it stops, open guides stay readable, keep typed text, and show the command
   that starts the catalog again.
 - Serves only localhost.
-- A click on an editor link opens the file in its ticket workspace window. The workspace is the
-  nearest parent folder that holds `<folder>/<folder>.code-workspace`. A workspace file inside a clone
-  is never used, because it can come from the pull request. The server runs the CLI of
-  the app that owns the link scheme, so the reader does not need `cursor` or `code` on `PATH`.
-  Without a workspace or a CLI, the browser follows the link as before. A link to a file outside the
-  user's copy of the guide's repository stays closed, and the page says so.
+- Saves what the reader marks as read, their questions and their place in `.prg-reader/` next to the guide, one
+  file for each PR. It survives a refresh, a rerun, a rebuild, a new file name, a restart and another
+  browser. Never edit or delete those files. A mark ends when the code or the words of its item change.
+- A click on a link into the code compares the line with the user's copy at that moment. When it is the same, also
+  when it moved, the line opens in the editor. When the copy differs, the page opens the line on GitHub.
+  The editor is the one that `finish.py` ran in, or `EDITOR_URL_BASE` (such as `cursor://file`). When it is not
+  known, links go to GitHub.
+- A file opens in its ticket workspace window: the nearest parent folder that holds
+  `<folder>/<folder>.code-workspace`. A workspace file inside a clone is never used, because it can come from
+  the pull request. A file outside the user's copy of the guide's repository stays closed.
 - Shows every guide in the current design, whatever version wrote it. The file does not change.
 - Page code that came in from a pull request is shown as text. The browser is told to run only this
   tool's scripts, to load nothing from the internet and to send nothing out. Other websites can
@@ -59,3 +64,9 @@ The page has copy buttons for two prompts. The user replaces `WHAT` before pasti
 
 Run it in the background. Reply with the printed URL.
 Stop it earlier only if the user asks.
+
+## Questions
+
+The reader selects text and presses "Ask more" or Alt+Q. "Copy questions" gives you them with the item, the file and
+lines, and the page's address. A question stays with its item, and is open until the reader closes it. There is
+nothing for you to fill in.

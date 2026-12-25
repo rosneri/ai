@@ -3,9 +3,8 @@
 Each HTML guide holds the design it was made with (styles, sidebar, scripts). After the
 design changed, refresh the guides. Do not rebuild the review content.
 
-Use this when a rerun finds **no new PR diff** and the design changed
-([update.md](update.md)). If the PR has new commits, patch the guide first, then
-refresh it if needed.
+This never looks at the pull request. When the PR has changed, use start.py ([SKILL.md](SKILL.md)). finish.py
+writes the current design, so a guide that it wrote needs no refresh.
 
 ```
 python3 refresh.py PATH
@@ -17,7 +16,9 @@ python3 refresh.py PATH
 - Keeps `<title>` and `<main>`.
 - Replaces everything around the review with the current design, from [design/](design/).
 - Shows page code that came in from the pull request as text, and hides likely passwords and keys.
-  Prints what it found. This is the only change to the review itself.
+  Prints what it found.
+- Sends old links into the code to GitHub. From the list, a click still opens the editor when the
+  code there is the same. Nothing else in the review changes.
 - Puts the libraries for diagrams and diffs in `.prg-lib/` next to the guide.
 - Adds `class="sec"` on known sections, and an empty Suggestions slot when it is missing.
 - Adds no other content. The page says "Not in this older guide" where the guide lacks a path or
@@ -53,5 +54,5 @@ the reason. Show the user that list. Then:
 - `damaged`: offer the repair. After a yes, run `python3 damage.py --repair PATH ...`. Only the
   damaged code changes, and the damaged version is kept.
 - `rebuild`: the guide may describe someone else's work, from a rerun after a merge. Offer a
-  scratch rebuild ([update.md](update.md)).
+  rebuild: `start.py REF --scratch`.
 - `cannot tell`: say why. Text and diagrams can be compared only when a saved version exists.

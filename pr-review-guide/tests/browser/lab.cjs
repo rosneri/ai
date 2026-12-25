@@ -22,8 +22,9 @@ class Lab {
     return lab;
   }
 
-  // A browser that remembers nothing.
+  // A reader who saved nothing, in a browser that remembers nothing.
   async fresh() {
+    fs.rmSync(path.join(this.guides, ".prg-reader"), { recursive: true, force: true });
     await this.context?.close();
     this.context = await this.browser.newContext({ viewport: { width: 1280, height: 720 } });
     this.context.setDefaultTimeout(15_000);
@@ -43,6 +44,19 @@ class Lab {
     const more = hostile ? ["--hostile", text] : [];
     execFileSync("python3", [path.join(TESTS, "sample.py"), file, "--title", title, ...more]);
     return file;
+  }
+
+  // Two versions of the guide of a made-up pull request, and a copy of its code.
+  versions() {
+    const out = path.join(this.home, "versions");
+    if (!fs.existsSync(out)) execFileSync("python3", [path.join(TESTS, "lab.py"), out]);
+    return out;
+  }
+
+  // What a reader saved, as it is on disk.
+  reader(name) {
+    const file = path.join(this.guides, ".prg-reader", `${name}.json`);
+    return JSON.parse(fs.readFileSync(file, "utf8"));
   }
 
   // Runs one of the tools with this lab's home folder.

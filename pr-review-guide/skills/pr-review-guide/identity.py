@@ -1,13 +1,14 @@
 """Which pull request a guide is about: repository, number or branch, and commit."""
 from __future__ import annotations
 
+import hashlib
 import html
 import re
 from dataclasses import dataclass
 
 from guides import review_in
 
-NAME = r"[A-Za-z0-9][A-Za-z0-9-]*/[A-Za-z0-9._-]+"
+NAME = r"[A-Za-z0-9][A-Za-z0-9_-]*/[A-Za-z0-9._-]+"
 PULL_LINK = re.compile(rf'href="https://github\.com/({NAME})/pull/(\d+)[^"]*"')
 PULL_TEXT = re.compile(rf"^({NAME})\s*(?:PR\s*#?|#)\s*(\d+)\b")
 HEADER = re.compile(r'<div class="meta">(.*?)</div>', re.S)
@@ -30,6 +31,14 @@ class Identity:
         if self.repo and self.branch:
             return f"{self.repo.lower()}@{self.branch}"
         return ""
+
+
+    @property
+    def name(self) -> str:
+        """The key as a file name. Two keys never share one."""
+        name = re.sub(r"[^a-z0-9._]+", "-", self.key.lower()).strip("-.")[:120]
+        plain = self.repo.count("-") == 0 and self.pull
+        return name if plain or not name else f"{name}-{hashlib.sha256(self.key.encode()).hexdigest()[:6]}"
 
 
 def plain(fragment: str) -> str:

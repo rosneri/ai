@@ -2,7 +2,7 @@
 // browser's Back and Forward go where the reader was, and a reload stays there.
 (() => {
   const prg = window.prg;
-  const { main, all, make, button, store, say, titleOf } = prg;
+  const { main, all, make, button, store, say, titleOf, saved } = prg;
   const VIEW_KEY = `prg-view:${prg.page}`;
   const NAMES = { lesson: "Lesson", story: "Story", technical: "Technical", detailed: "Detailed" };
   const human = document.getElementById("human");
@@ -20,11 +20,18 @@
   const sections = () =>
     all(":scope > details.sec[id]", main).filter((s) => !s.hidden && s.id !== "notaffected");
 
+  // The section under the top of the window. After a jump it is the one that was asked for: the
+  // last ones are too short to reach the top.
+  let asked = null;
+  let askedAt = 0; // Where the page stood then. When it stands elsewhere, the reader moved it.
   const current = () =>
-    sections().findLast((section) => section.getBoundingClientRect().top <= 90) || sections()[0];
+    asked ||
+    sections().findLast((section) => section.getBoundingClientRect().top <= 90) ||
+    sections()[0];
 
   let view = "";
   let step = null;
+  let started = false;
   let whole = false; // All steps of a walk below each other.
 
   const tabs = make("div", { className: "views", role: "group", ariaLabel: "Ways to read" });
@@ -116,6 +123,7 @@
       wholeButton.textContent = whole ? "One step at a time" : "Show all steps";
     }
     contents();
+    if (started) keepPlace(walk ? step : current());
     document.dispatchEvent(new CustomEvent("prg-view", { detail: view }));
   }
 
@@ -132,6 +140,11 @@
     }
     for (let up = node; up && up !== main; up = up.parentElement) {
       if (up.tagName === "DETAILS") up.open = true;
+    }
+    asked = target ? null : sections().find((section) => section.contains(node)) || null;
+    if (started && asked) {
+      mark(asked);
+      keepPlace(asked);
     }
     document.dispatchEvent(new CustomEvent("prg-show", { detail: node }));
     // A step shows its views too, and the first section shows the title.
@@ -154,13 +167,21 @@
   let watching = null;
   function settle(node, block) {
     watching?.disconnect();
-    const go = () => node.scrollIntoView({ block });
+    const go = () => {
+      node.scrollIntoView({ block });
+      askedAt = scrollY;
+    };
     go();
     watching = new ResizeObserver(go);
     watching.observe(main);
   }
   for (const name of ["wheel", "touchstart", "pointerdown", "keydown"]) {
-    addEventListener(name, () => watching?.disconnect(), { passive: true, capture: true });
+    const moved = (event) => {
+      watching?.disconnect();
+      // The arrow keys go on from the section that was asked for.
+      if (event.key !== "ArrowLeft" && event.key !== "ArrowRight") asked = null;
+    };
+    addEventListener(name, moved, { passive: true, capture: true });
   }
 
   // Goes to a place and writes it in the address, so Back returns to where the reader was.
@@ -202,6 +223,16 @@
     const inText = !link.closest("#toc");
     go(node, { block: inText && !node.matches(".sec, .step") ? "center" : "start", flash: inText });
   });
+  // The place is saved a moment after the reader stops moving.
+  let saving = 0;
+  function keepPlace(node) {
+    if (!node?.id || !saved.onDisk) return;
+    clearTimeout(saving);
+    saving = setTimeout(() => {
+      if (saved.place() !== address(node)) saved.change({ do: "place", place: address(node) });
+    }, 700);
+  }
+
   addEventListener("popstate", () => {
     const node = named(location.hash);
     if (node) show(node);
@@ -225,7 +256,10 @@
       waiting = true;
       requestAnimationFrame(() => {
         waiting = false;
-        if (!walks[view]) mark(current());
+        if (walks[view]) return;
+        if (Math.abs(scrollY - askedAt) > 4) asked = null;
+        mark(current());
+        keepPlace(current());
       });
     },
     { passive: true },
@@ -234,16 +268,20 @@
   Object.assign(prg, { show, go, sections, views, view: () => view, step: () => step });
 
   prg.start = () => {
-    const place = named(location.hash);
-    const last = store.get(VIEW_KEY);
-    if (place) {
+    const wanted = named(location.hash);
+    const place = wanted || named(saved.place());
+    if (place && (wanted || !prg.hasNews())) {
       show(place, { block: place.matches(".sec, .step") ? "start" : "center" });
-      return;
+    } else {
+      // The top of the page, where it says what is new, in the view the reader used last.
+      const last = place ? walkOf(place) || "detailed" : store.get(VIEW_KEY);
+      view = views.includes(last) ? last : views[0];
+      step = (place?.closest(".step") ?? walks[view]?.steps[0]) || null;
+      paint();
     }
-    view = views.includes(last) ? last : views[0];
-    step = walks[view]?.steps[0] || null;
-    paint();
-    const here = step || sections()[0];
-    if (here) history.replaceState(null, "", address(here));
+    const here = place || step || sections()[0];
+    // With news the page opens at its top. An address would move it away from there.
+    if (here && !wanted && !prg.hasNews()) history.replaceState(null, "", address(here));
+    started = true;
   };
 })();

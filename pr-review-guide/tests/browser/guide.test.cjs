@@ -38,8 +38,14 @@ async function ask(page, target, text) {
   await page.getByPlaceholder("Your question").fill(text);
   await button(page, "Add").click();
 }
-const saved = (page) =>
-  page.evaluate(() => JSON.parse(localStorage.getItem(`prg-ask:${location.pathname}`)));
+// What is on disk, next to the guide.
+async function saved(page, name = "acme-api-3318") {
+  await page.waitForFunction(() => {
+    const unsent = localStorage.getItem(`prg-unsent:${location.pathname}`);
+    return !unsent || unsent === "[]";
+  });
+  return lab.reader(name);
+}
 
 test("Back and Next are on the screen in every window and step", async () => {
   const page = await open();
@@ -202,7 +208,7 @@ test("a question stays with its item when the guide changes", async () => {
   await page.locator("#matters h4", { hasText: "Decision: a queue" }).waitFor();
   await button(page, "Questions 1").click();
   await page.getByText("Check the place").waitFor();
-  assert.equal((await saved(page))[0].question, "Why no queue?");
+  assert.equal((await saved(page)).questions[0].question, "Why no queue?");
 });
 
 test("questions from an earlier version are kept and find their item", async () => {
@@ -232,12 +238,14 @@ test("questions from an earlier version are kept and find their item", async () 
   await button(page, "Questions 3").click();
   const items = page.locator("#askpanel .item");
   assert.deepStrictEqual(
-    await items.evaluateAll((all) => all.map((item) => item.innerText.includes("Check the place"))),
-    [false, true, true],
+    await items.evaluateAll((all) =>
+      all.map((item) => item.innerText.match(/Check the place|not in the guide any more/)?.[0]),
+    ),
+    [undefined, "Check the place", "not in the guide any more"],
   );
   await items.nth(0).getByRole("button", { name: "Go to" }).click();
   await page.waitForFunction(() => location.hash === "#matters-decision-row-lock-not-a-queue");
-  assert.equal((await saved(page)).length, 3);
+  assert.equal((await saved(page)).questions.length, 3);
 });
 
 test("a typed question is not lost and each step can be undone", async () => {
@@ -290,7 +298,7 @@ test("two tabs with one guide lose no question and no typed text", async () => {
   assert.equal(await field.inputValue(), "First, but better");
   await button(page, "Save").click();
   assert.deepStrictEqual(
-    (await saved(page)).map((one) => one.question),
+    (await saved(page)).questions.map((one) => one.question),
     ["First, but better", "Second"],
   );
   await button(other, "Questions 2").click();
@@ -431,11 +439,13 @@ test("an older guide says what it does not have", async () => {
   await page.getByText("Not in this older guide: Reviewer comments").waitFor();
 });
 
-test("a guide opened from disk works the same", async () => {
+test("a guide opened from disk works, and says what it does not save", async () => {
   file = lab.guide("guide-api-1.html");
   lab.tool("refresh.py", file);
   const page = await lab.page(pathToFileURL(file).href);
   await page.locator(".step:visible svg").waitFor();
+  await page.getByText("saved only when you open this guide from the list").waitFor();
+  assert.equal(await page.locator(".markread:visible").count(), 0);
   await ask(page, page.locator(".step:visible li").first(), "From disk");
   await toDetailed(page);
   await page.locator("#matters .d2h-wrapper").first().waitFor();

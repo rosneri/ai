@@ -31,7 +31,56 @@ window.prg = (() => {
         return false;
       }
     },
+    remove(key) {
+      try {
+        localStorage.removeItem(key);
+      } catch {
+        // Nothing was kept.
+      }
+    },
+    keys(start) {
+      try {
+        return Object.keys(localStorage).filter((key) => key.startsWith(start));
+      } catch {
+        return [];
+      }
+    },
   };
+
+  // Two tabs with the same guide keep what is not saved yet apart. A reload stays the same tab.
+  function tabName() {
+    const fresh = Math.random().toString(36).slice(2, 8);
+    try {
+      const name = sessionStorage.getItem("prg-tab") || fresh;
+      sessionStorage.setItem("prg-tab", name);
+      return name;
+    } catch {
+      return fresh;
+    }
+  }
+  const tab = tabName();
+  // What this tab keeps under a name, or what a closed tab left there.
+  function keeper(name) {
+    const own = `${name}:${tab}`;
+    const others = () => store.keys(name).filter((key) => key !== own);
+    return {
+      set: (value) => (value === null ? store.remove(own) : store.set(own, JSON.stringify(value))),
+      // Every kept value, this tab's first. From now on they are this tab's.
+      take() {
+        const values = [];
+        for (const key of [own, ...others()]) {
+          try {
+            const value = JSON.parse(store.get(key));
+            if (value) values.push(value);
+          } catch {
+            // Damaged. There is nothing to bring back.
+          }
+          if (key !== own) store.remove(key);
+        }
+        return values;
+      },
+    };
+  }
 
   // Tells what happened. With seen, the text also shows on the page for a moment.
   const status = make("div", { className: "sr-only", role: "status" });
@@ -113,9 +162,12 @@ window.prg = (() => {
     else if (node.matches(".step")) named = node.querySelector("h2") || node;
     else if (node.matches("details.sec")) named = node.querySelector("summary");
     const copyOfName = named.cloneNode(true);
-    all(".chip", copyOfName).forEach((chip) => chip.remove());
+    all(".chip, .who, .filesize, .marks", copyOfName).forEach((extra) => extra.remove());
     return plain(copyOfName.textContent).slice(0, 160);
   }
+
+  // The last line of the header. What the page has to say first stands under it.
+  const header = () => all(".covers, .meta, h1", main).at(-1) || main.firstElementChild;
 
   const slug = (text) =>
     text
@@ -132,6 +184,7 @@ window.prg = (() => {
     make,
     button,
     store,
+    keeper,
     say,
     onEscape,
     putNear,
@@ -139,6 +192,7 @@ window.prg = (() => {
     copy,
     plain,
     titleOf,
+    header,
     slug,
     isDark,
     page: location.pathname,

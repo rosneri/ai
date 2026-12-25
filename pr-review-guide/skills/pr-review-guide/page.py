@@ -11,7 +11,7 @@ from guides import SKILL, tool_version
 
 DESIGN = SKILL / "design"
 # In the order they run. The first one runs before the page is drawn.
-SCRIPTS = ("theme", "core", "order", "views", "code", "diagrams", "questions", "reading")
+SCRIPTS = ("theme", "core", "saved", "order", "views", "marks", "code", "diagrams", "questions", "reading")
 VENDOR = SKILL / "vendor"
 # Next to a guide opened from disk. The list serves them from LIBRARY_URL.
 LIBRARY_FOLDER = ".prg-lib"
@@ -61,14 +61,17 @@ def own_scripts(text: str) -> str:
     )
 
 
-def build(main: str, title: str, text: str, library: str = f"{LIBRARY_FOLDER}/", policed: bool = True) -> str:
-    """The page. `text` comes from template(). With policed, the page carries its own rules."""
+def build(main: str, title: str, text: str, library: str = f"{LIBRARY_FOLDER}/", policed: bool = True, remembered: str = "") -> str:
+    """The page. `text` comes from template(). With policed, the page carries its own rules.
+
+    `remembered` is the guide's record (record.py). It stands after the review.
+    """
     head = f'data-prg-chrome="{design(text)}" data-prg-lib="{library}"'
     page = text.replace('data-prg-chrome=""', head, 1)
     if policed:
         rules = f'<meta http-equiv="Content-Security-Policy" content="{policy(own_scripts(text))}" />'
         page = page.replace('<meta charset="utf-8" />', f'<meta charset="utf-8" />\n    {rules}', 1)
-    page = swap(r"<main\b[^>]*>.*</main>", main, page)
+    page = swap(r"<main\b[^>]*>.*</main>", main + remembered, page)
     return swap(r"<title>.*?</title>", title, page) if title else page
 
 

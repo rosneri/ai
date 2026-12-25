@@ -174,9 +174,9 @@ def slots(title: str, diff: str, sha: str) -> dict[str, str]:
 
 
 def guide(title: str = "Reissue cards without dropping transfers", diff: str = DIFF, sha: str = SHA) -> str:
-    """The template with every slot filled. The slot names in its comments stay."""
+    """A guide as version 0.5.0 wrote it. The slot names in its comments stay."""
     values = slots(title, diff, sha)
-    parts = re.split(r"(<!--.*?-->)", (SKILL / "template.html").read_text(encoding="utf-8"), flags=re.S)
+    parts = re.split(r"(<!--.*?-->)", (Path(__file__).parent / "guide-0.5.html").read_text(encoding="utf-8"), flags=re.S)
     for index, part in enumerate(parts):
         if not part.startswith("<!--"):
             parts[index] = re.sub(r"\{\{([A-Z_]+)\}\}", lambda slot: values[slot.group(1)], part)

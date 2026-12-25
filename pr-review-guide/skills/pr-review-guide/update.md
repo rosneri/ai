@@ -1,109 +1,29 @@
-# Additive updates
+# A second run
 
-A second run on the same PR or branch keeps the existing guide. It does not
-rebuild from scratch unless the user asks.
+start.py printed `UPDATE`: the draft holds the guide as it is, and the output lists everything that
+changed in this pull request since then. Work that came in from the target branch is not in it, after
+a merge, a rebase or a force-push too. Do not compare the commits yourself.
 
-Scratch words: "from scratch", "redo", "regenerate", "rebuild the guide".
+The guide must be true for the new commit, and the reader must see what is new. The script marks new,
+changed and settled items by comparing them, so change only what has to change: a reworded sentence
+that says the same thing looks new for no reason.
 
-## Find the existing guide
+1. Read each change with the command next to it, and the new and edited comments.
+2. In the draft, go through every `data-lost`. The code there is not as it was. Find the place again,
+   correct `data-at` and what is said about it, then remove `data-lost`.
+3. Correct every statement that is not true any more, wherever it stands: Lesson, Story, Technical, TL;DR,
+   diagrams and tables too. New commits can also make an old "nothing checks this" false.
+4. Add items for what is new. New files need a row in the file tables.
+5. An item that was fixed or answered stays, with `data-settled="Fixed in a1b2c3d: the wait has a limit now."`
+   Do not delete it. An item that was settled in an earlier version can go.
+6. Keep the `id` on each item, also when you change its title. Marks and questions hang on it.
+7. Keep Suggestions, unless the user asked for a new code review. Settle the ones that were done.
 
-```
-python3 find.py --repo <owner>/<name> --pr <n> --folder <where a new guide would go>
-```
+Then run finish.py (step 4 in [SKILL.md](SKILL.md)). It keeps the version before. Tell the user which commits
+the guide now covers and what is new in it.
 
-Use `--branch <name>` when there is no PR. Two repositories can have a PR with the
-same number, so never pick a guide by its file name.
+## The guide is written again
 
-- `guide`: this is the guide to update. An `older` one stays as it is.
-- `ask`: an old guide that does not say which PR it is about. Ask the user if it is
-  this one. If not, or if they do not know, leave it and make a new guide.
-- Only `write`: this is a first run. Guide the whole current diff and write it there.
-
-When the user named a guide themselves, use that one. If its header names another
-repository or PR than the one asked for, say so and stop.
-
-The guide's commit is `data-head` on `<main>`. An older guide has it only in
-`reviewed at <sha>` in the header. Prefer the full SHA.
-
-## Find what changed
-
-1. Record the current head SHA. Read the SHA from the existing guide. If the page
-   holds a short SHA, resolve it with `git rev-parse`.
-2. Fetch the target branch and the PR head: `git fetch origin <base> pull/<n>/head`.
-3. Ask what changed in the PR itself:
-
-```
-python3 changes.py --repo <local copy> --base origin/<base> --old <guide SHA> --new <head SHA>
-```
-
-The commands it prints work from any folder. Never use `git diff <old-sha>...<new-sha>` instead:
-after a merge from the target branch, that diff holds other people's work.
-
-- `same`: this is **no PR diff**. The head can differ, for example after a merge or a rebase.
-- `changed`: this is an **incremental diff**. Each file comes with a state and the
-  command that shows its change.
-- `cannot tell`: stop. See "Cannot tell" below.
-
-Uncommitted working-tree changes count as a new diff when the user asked to
-guide the local branch, not only the pushed PR head. Say so in the header.
-
-## Cannot tell
-
-The old commit is gone, the PR is already merged, or git cannot compare. Do not
-guess from another diff, and do not change the guide. Tell the user the reason
-that `changes.py` printed, and offer a rebuild from scratch. Rebuild only after a yes.
-
-## No PR diff
-
-Do not reread the PR. Do not rewrite Lesson, Story, Technical, or Detailed content.
-If the head SHA moved, write the new SHA, after `python3 versions.py keep <guide path>`.
-
-Run `python3 refresh.py <guide path>`. It says `wrote` when the design changed and `ok` when the
-guide was current. Reply with the path and that the guide is already at this SHA.
-
-Refresh cannot invent Lesson, Story, or Technical steps. An old guide with no
-steps stays Detailed until a scratch run. A guide with Lesson and Story keeps
-those paths. Add Technical steps only when the user asks.
-
-## Incremental diff
-
-Save the version before the change, once per run:
-
-```
-python3 versions.py keep <guide path>
-```
-
-Read the changes with the commands that `changes.py` printed, and the files they
-touch. Do not reread the whole PR. What each state means for the guide:
-
-- `new` and `changed`: read the command's diff. For `changed`, it can show the PR's
-  whole change to that file. Compare it with what the guide says.
-- `gone`: the PR no longer touches this file. Remove what the guide says about it.
-- `resolved`: only a conflict with the target branch was fixed. Check that the
-  guide's line numbers and claims about this file still hold.
-
-Update only what those changes touch:
-
-- `data-head` and the other `data-` values on `<main>`, header SHA, size block, file lists.
-  Add the values to an older guide that has none
-- What matters, impact, risks, diagrams, and Human steps whose facts moved
-- new files, new rules, new risks from the new commits
-- items whose code, line numbers, or claims the new commits invalidate
-
-Keep every section, item, step, and question the new diff does not touch.
-Keep Suggestions unless the user asked to refresh that code review.
-
-Write the new SHA. Then always run `python3 refresh.py <guide path>`: it protects the new text
-([refresh.md](refresh.md)). Say which commits the additive pass covered.
-
-## Scratch
-
-A scratch run ignores the existing content and writes a new guide from the
-full current diff, including Lesson, Story, and Technical. If the new guide goes
-to the path of the old one, run `python3 versions.py keep <guide path>` first.
-
-## Go back
-
-`python3 versions.py list <guide path>` shows the saved versions.
-`python3 versions.py restore <guide path> <number>` goes back to one. The guide
-from before that is saved too.
+A guide from before version 0.6.0 cannot be updated item by item, so its first run reads the whole PR.
+start.py says `WRITE THE GUIDE AGAIN` and names the old file. Start from the new draft. You can read
+the old guide for what it found, but check each claim against the code. The user's questions stay.

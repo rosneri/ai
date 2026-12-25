@@ -65,7 +65,26 @@
     const theme = themeNow();
     queue(() => diagrams.filter(seen), theme, true);
     queue(() => diagrams, theme, true);
-    queue(() => diagrams, "default", false);
+    queue(() => diagrams, "default", false).then(tell);
+  }
+
+  // For finish.py, which opens the page to see whether every diagram can be drawn. Where nothing
+  // could do that, the page says it itself.
+  function tell() {
+    const failed = diagrams.filter(({ host }) => host.classList.contains("mm-fail"));
+    document.documentElement.dataset.prgDrawn = failed.length ? "some" : "all";
+    if (main.dataset.drawn !== "unknown" || !failed.length || document.getElementById("undrawn"))
+      return;
+    const count = failed.length === 1 ? "1 diagram" : `${failed.length} diagrams`;
+    const text = `${count} cannot be drawn. The guide shows the text instead.`;
+    let box = document.getElementById("gaps");
+    if (!box) {
+      box = make("div", { className: "gaps", id: "gaps" });
+      box.append(make("b", { textContent: "This guide is not complete." }), " What failed:");
+      box.append(make("ul", { className: "pts" }));
+      prg.header().after(box);
+    }
+    box.querySelector("ul").append(make("li", { id: "undrawn", textContent: text }));
   }
 
   // Everything the printer needs, for the Print button and Ctrl+P.
@@ -91,8 +110,10 @@
     );
   }
 
-  // Each .jump line names a box in a diagram: by its Mermaid id, or by the text on it. The box
-  // and a small button next to it open the links of that line.
+  // A row of the impact table or a .jump line names a box in a diagram: by its Mermaid id, or by
+  // the text on it. The box and a small button next to it open the links of that line.
+  const nameIn = (line) =>
+    line.matches("tr") ? prg.titleOf(line) : line.querySelector("b")?.textContent || "";
   const squash = (text) => text.replace(/\s+/g, "");
 
   function boxOf(svg, { node, label }) {
@@ -138,8 +159,8 @@
     close();
     if (again) return;
     opener = by;
-    const title = line.querySelector("b")?.textContent || "";
-    const wrong = line.querySelector("ul.wrong")?.cloneNode(true);
+    const title = nameIn(line);
+    const wrong = line.querySelector("ul.wrong, td:nth-child(5) ul")?.cloneNode(true);
     const links = all("a.btn", line).map((link) => link.cloneNode(true));
     popover = make("div", { className: "popover", role: "dialog", ariaLabel: title });
     popover.append(make("b", { textContent: title }), ...(wrong ? [wrong] : []), ...links);
@@ -186,10 +207,10 @@
     if (!svg || !seen(diagram)) return;
     const section = host.closest("details.sec");
     diagram.actions = [];
-    for (const line of section ? all(".jump[data-node], .jump[data-label]", section) : []) {
+    for (const line of section ? all("[data-node], [data-label]", section) : []) {
       const box = boxOf(svg, line.dataset);
       if (!box) continue;
-      const name = line.querySelector("b")?.textContent || "this box";
+      const name = nameIn(line) || "this box";
       const act = button("⋯", () => open(line, act), {
         className: "nodeact",
         title: `Links for ${name}`,
@@ -199,7 +220,7 @@
       box.classList.add("hasact");
       box.addEventListener("click", () => open(line, act));
       host.append(act);
-      line.classList.add("done");
+      if (line.matches(".jump")) line.classList.add("done");
       diagram.actions.push({ act, box });
     }
     place(diagram);

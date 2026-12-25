@@ -227,9 +227,11 @@ def from_saved(path: Path, main: str) -> str:
             continue
         if not before:
             continue
-        good = upgrade_main(before)
-        if good != main and damaged(good) == main:
-            return from_saved(path, good) or good  # The saved version can be damaged too.
+        # Version 0.6.0 also changed where code links go.
+        for about in (Identity(), identity_of(before)):
+            good = upgrade_main(before, about)
+            if good != main and damaged(good) == main:
+                return from_saved(path, good) or good  # The saved version can be damaged too.
     return ""
 
 
