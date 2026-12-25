@@ -2,6 +2,14 @@
   <!-- Write the review here. content.md explains every form. Replace each … and remove what does not apply.
      Do not write sizes, line links, diffs, risk chips or button rows: finish.py adds them. -->
 
+  <!-- The first screen. What it does. The main risk, with the id of its item, or data-item="none" when no item
+     is above low. Where to start. -->
+  <section id="tldr">
+    <p>…</p>
+    <p data-item="matters-…">…</p>
+    <p data-file="{{first}}">…</p>
+  </section>
+
   <section id="lesson">
     <section>
       <h2>…</h2>
@@ -39,50 +47,16 @@
     </section>
   </section>
 
-  <section id="tldr">
-    <ul>
-      <li>…</li>
-    </ul>
-  </section>
-  <section id="why">
-    <p><b>…</b></p>
-    <ul>
-      <li data-how="said">…</li>
-    </ul>
-  </section>
-  <section id="journey">
-    <pre class="mermaid">…</pre>
-  </section>
-  <section id="impact">
-    <pre class="mermaid">…</pre>
-    <h3>Temporal coupling</h3>
-    <pre class="mermaid">…</pre>
-    <h3>Changes and risks</h3>
-    <table>
-      <tr data-risk="high" data-how="seen" data-at="path:12" data-node="ID_IN_THE_GRAPH">
-        <td><code>…</code></td>
-        <td>
-          <ul>
-            <li>Direct: …</li>
-            <li>Indirect: …</li>
-          </ul>
-        </td>
-        <td>
-          <ul>
-            <li><b>Risk:</b> …</li>
-            <li>Hard to notice or undo: …</li>
-          </ul>
-        </td>
-        <td>
-          <ul>
-            <li>…</li>
-          </ul>
-        </td>
-      </tr>
-    </table>
-  </section>
+  {{parts}}
   <section id="matters">
-    <article data-risk="high" data-kind="Business logic" data-how="seen" data-at="path:12">
+    <article
+      id="matters-…"
+      data-risk="high"
+      data-kind="Business logic"
+      data-how="seen"
+      data-at="path:12"
+      data-tests="none: …"
+    >
       <h4>…</h4>
       <ul>
         <li>…</li>
@@ -96,21 +70,74 @@
       </figure>
       <details>
         <ul>
-          <li>…</li>
+          <li data-how="guess">…</li>
         </ul>
       </details>
     </article>
   </section>
-  <section id="files">
-    <table data-tier="close">
-      {{close}}
+  <section id="files">{{files}}</section>
+  <section id="impact">
+    <pre class="mermaid">…</pre>
+    <h3>Temporal coupling</h3>
+    <pre class="mermaid">…</pre>
+    <h3>Changes and risks</h3>
+    <table>
+      <!-- A row about an item takes its risk and explanation from there. -->
+      <tr data-item="matters-…" data-how="seen" data-at="path:12" data-node="ID_IN_THE_GRAPH">
+        <td><code>…</code></td>
+        <td>
+          <ul>
+            <li>Direct: …</li>
+            <li>Indirect: …</li>
+          </ul>
+        </td>
+      </tr>
+      <tr data-risk="low" data-how="seen" data-at="path:12" data-node="ID_IN_THE_GRAPH">
+        <td><code>…</code></td>
+        <td>
+          <ul>
+            <li>Direct: …</li>
+          </ul>
+        </td>
+        <td>…</td>
+        <td>…</td>
+      </tr>
     </table>
-    <table data-tier="skim">
-      {{skim}}
-    </table>
-    <table data-tier="skip">
-      {{skip}}
-    </table>
+  </section>
+  <section id="risks">
+    <article id="risks-…" data-risk="medium" data-how="guess" data-tests="none: …">
+      <h4>…</h4>
+      <ul>
+        <li>…</li>
+      </ul>
+    </article>
+    <h3>Questions for the author</h3>
+    <ul data-asks>
+      <li>…</li>
+    </ul>
+  </section>
+  <section id="rcomments"></section>
+  <section id="suggestions"></section>
+  <section id="missing">
+    <ul data-gap="description" data-none="…"></ul>
+    <ul data-gap="ticket" data-none="…"></ul>
+    <ul data-gap="tests">
+      {{weaker}}
+    </ul>
+    <ul data-gap="unread">
+      <li>…</li>
+    </ul>
+  </section>
+
+  <!-- Background -->
+  <section id="why">
+    <p><b>…</b></p>
+    <ul>
+      <li data-how="said">…</li>
+    </ul>
+  </section>
+  <section id="journey">
+    <pre class="mermaid">…</pre>
   </section>
   <section id="arch">
     <pre class="mermaid">…</pre>
@@ -119,23 +146,4 @@
   <section id="modules" data-none="…"></section>
   <!-- Or a table: <table><tr><th>Name</th><th>What changes</th><th>Who uses it</th><th>Breaks someone?</th></tr>…</table> -->
   <section id="api" data-none="…"></section>
-  <section id="risks">
-    <article data-risk="medium" data-how="guess">
-      <h4>…</h4>
-      <ul>
-        <li>…</li>
-      </ul>
-    </article>
-    <h3>Questions for the author</h3>
-    <ul>
-      <li>…</li>
-    </ul>
-  </section>
-  <section id="rcomments"></section>
-  <section id="suggestions"></section>
-  <section id="notread">
-    <ul>
-      <li>…</li>
-    </ul>
-  </section>
 </main>

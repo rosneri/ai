@@ -1,0 +1,177 @@
+/* The colors and sizes of the guide and the list. One color has one meaning:
+   accent = can be clicked, or where you are. risk = how risky. new = changed since you read it.
+   add and del = lines that a pull request adds and removes. Grey is everything else. */
+:root {
+  color-scheme: dark;
+  --bg: #0d1117;
+  --fg: #e6edf3;
+  --mute: #9aa4ae;
+  --line: #30363d;
+  --edge: #6e7681;
+  --card: #161b22;
+  --field: #21262d;
+  --accent: #6cb6ff;
+  --on-accent: #0d1117;
+  --risk: #ffa657;
+  --on-risk: #1c1206;
+  --new: #cfb2ff;
+  --on-new: #1b1130;
+  --add: #56d364;
+  --del: #ff8b83;
+  --add-line: #12261e;
+  --del-line: #2d1517;
+  --size-1: #c9d1d9;
+  --size-2: #7d8590;
+  --size-3: #484f58;
+  --tk-kw: #ff9d95;
+  --tk-str: #a5d6ff;
+  --tk-num: #79c0ff;
+  --tk-com: #9aa4ae;
+  --tk-fn: #d2a8ff;
+  --small: 13px;
+  --text: 15px;
+  --lead: 17px;
+  --big: 24px;
+}
+:root[data-theme="light"] {
+  color-scheme: light;
+  --bg: #fff;
+  --fg: #1f2328;
+  --mute: #57606a;
+  --line: #d0d7de;
+  --edge: #848d97;
+  --card: #f6f8fa;
+  --field: #fff;
+  --accent: #0860ca;
+  --on-accent: #fff;
+  --risk: #a63f05;
+  --on-risk: #fff;
+  --new: #6b32c9;
+  --on-new: #fff;
+  --add: #136c2e;
+  --del: #b3151f;
+  --add-line: #dafbe1;
+  --del-line: #ffebe9;
+  --size-1: #424a53;
+  --size-2: #8c959f;
+  --size-3: #c4cbd3;
+  --tk-kw: #a3131f;
+  --tk-str: #0a3069;
+  --tk-num: #0550ae;
+  --tk-com: #57606a;
+  --tk-fn: #6639ba;
+}
+* {
+  box-sizing: border-box;
+}
+body {
+  margin: 0;
+  background: var(--bg);
+  color: var(--fg);
+  font:
+    var(--text) / 1.55 system-ui,
+    sans-serif;
+}
+a {
+  color: var(--accent);
+}
+code,
+kbd {
+  font:
+    0.88em / 1.5 ui-monospace,
+    SFMono-Regular,
+    Menlo,
+    monospace;
+}
+button,
+.btn {
+  display: inline-block;
+  min-height: 28px;
+  padding: 4px 11px;
+  border: 1px solid var(--edge);
+  border-radius: 6px;
+  background: transparent;
+  color: var(--fg);
+  font: inherit;
+  font-size: var(--small);
+  line-height: 18px;
+  text-align: center;
+  text-decoration: none;
+  cursor: pointer;
+}
+button:hover,
+.btn:hover {
+  border-color: var(--accent);
+  color: var(--accent);
+}
+.primary,
+.primary:hover {
+  border-color: var(--accent);
+  background: var(--accent);
+  color: var(--on-accent);
+  font-weight: 600;
+}
+.primary:hover {
+  filter: brightness(1.12);
+}
+button:disabled {
+  opacity: 0.6;
+  cursor: default;
+}
+:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+.primary:focus-visible {
+  outline-offset: 3px;
+}
+[hidden] {
+  display: none !important;
+}
+.sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+.note,
+small {
+  color: var(--mute);
+  font-size: var(--small);
+}
+.row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  align-items: center;
+}
+/* How risky, as a scale of one color. */
+.chip {
+  display: inline-block;
+  padding: 0 8px;
+  border: 1px solid var(--edge);
+  border-radius: 5px;
+  color: var(--mute);
+  font-size: 12px;
+  font-weight: 600;
+  line-height: 19px;
+  white-space: nowrap;
+}
+.chip.high {
+  border-color: var(--risk);
+  background: var(--risk);
+  color: var(--on-risk);
+}
+.chip.medium {
+  border-color: var(--risk);
+  color: var(--risk);
+}
+@media (prefers-reduced-motion: reduce) {
+  * {
+    animation: none !important;
+    transition: none !important;
+    scroll-behavior: auto !important;
+  }
+}

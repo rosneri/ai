@@ -32,6 +32,11 @@ class Saved(PullCase):
         saved = reader.save(self.file, [{"do": "bring", "questions": [second]}])
         self.assertEqual(saved["questions"], [{**first, "closed": True}])
 
+    def test_a_closed_risk_and_a_note(self) -> None:
+        reader.save(self.file, [{"do": "close", "items": {"a": "1", "b": "2"}}, {"do": "note", "note": "Ask Dana"}])
+        saved = reader.save(self.file, [{"do": "open", "items": ["b"]}])
+        self.assertEqual((saved["closed"], saved["read"], saved["note"]), ({"a": "1"}, {}, "Ask Dana"))
+
     def test_a_broken_file_is_not_replaced(self) -> None:
         self.file.parent.mkdir()
         self.file.write_text("{ half", encoding="utf-8")

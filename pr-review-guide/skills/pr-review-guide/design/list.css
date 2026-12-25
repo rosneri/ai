@@ -1,0 +1,147 @@
+/* The list. colors.css comes first. */
+main {
+  max-width: 1080px;
+  margin: 0 auto;
+  padding: 24px 24px 64px;
+  overflow-wrap: break-word;
+}
+h1 {
+  flex: 1;
+  margin: 0;
+  font-size: var(--big);
+}
+h2,
+h3 {
+  margin: 0;
+  font-size: var(--lead);
+}
+form {
+  position: sticky;
+  top: 0;
+  z-index: 2;
+  margin: 12px 0;
+  padding: 8px 0;
+  background: var(--bg);
+}
+html {
+  scroll-padding-top: 64px;
+}
+#q {
+  flex: 1 1 240px;
+  min-width: 0;
+  padding: 8px 10px;
+  border: 1px solid var(--edge);
+  border-radius: 6px;
+  background: var(--field);
+  color: var(--fg);
+  font: inherit;
+}
+#count {
+  color: var(--mute);
+  font-size: var(--small);
+}
+.ticket {
+  margin: 28px 0 0;
+}
+.ticket > h2 {
+  padding-bottom: 6px;
+}
+.ticket > h2 small {
+  font-weight: 400;
+}
+.guide {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 9em 6.5em 11em auto;
+  gap: 4px 16px;
+  align-items: start;
+  padding: 12px 2px;
+  border-top: 1px solid var(--line);
+}
+.ticket .guide {
+  padding-left: 16px;
+}
+#list > .guide:last-child,
+.ticket:last-child {
+  border-bottom: 1px solid var(--line);
+}
+.guide h3 a {
+  text-decoration: none;
+}
+.guide h3 a:hover {
+  text-decoration: underline;
+}
+.fact {
+  font-size: var(--small);
+}
+.fact > small {
+  display: block;
+  font-size: 12px;
+}
+.add {
+  color: var(--add);
+}
+.del {
+  color: var(--del);
+}
+.news {
+  color: var(--new);
+  font-weight: 600;
+}
+.acts {
+  display: grid;
+  gap: 6px;
+}
+.older {
+  grid-column: 1 / -1;
+}
+.older > summary {
+  width: fit-content;
+  min-height: 24px;
+  color: var(--mute);
+  font-size: var(--small);
+  cursor: pointer;
+}
+.older ul {
+  margin: 4px 0;
+  padding-left: 20px;
+}
+.empty {
+  padding: 24px 0;
+}
+.empty pre {
+  padding: 10px;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  background: var(--card);
+  white-space: pre-wrap;
+}
+@media (max-width: 860px) {
+  main {
+    padding: 16px 16px 48px;
+  }
+  .guide {
+    grid-template-columns: repeat(3, auto);
+    justify-content: start;
+    gap: 8px 20px;
+  }
+  .guide > :is(.what, .acts) {
+    grid-column: 1 / -1;
+  }
+  .ticket .guide {
+    padding-left: 0;
+  }
+  .acts {
+    display: flex;
+    flex-wrap: wrap;
+  }
+}
+@media print {
+  button,
+  form,
+  .acts {
+    display: none !important;
+  }
+  .guide {
+    break-inside: avoid;
+  }
+}

@@ -11,16 +11,32 @@ that says the same thing looks new for no reason.
 1. Read each change with the command next to it, and the new and edited comments.
 2. In the draft, go through every `data-lost`. The code there is not as it was. Find the place again,
    correct `data-at` and what is said about it, then remove `data-lost`.
-3. Correct every statement that is not true any more, wherever it stands: Lesson, Story, Technical, TL;DR,
-   diagrams and tables too. New commits can also make an old "nothing checks this" false.
-4. Add items for what is new. New files need a row in the file tables.
+3. Correct every statement that is not true any more, wherever it stands: Lesson, Story, Technical, first screen,
+   diagrams, tables and What is missing too. The main risk can be another one now. New commits can also make an old "nothing checks this" false.
+4. Add items for what is new. A new file needs its row, or its article when it must be read closely.
 5. An item that was fixed or answered stays, with `data-settled="Fixed in a1b2c3d: the wait has a limit now."`
-   Do not delete it. An item that was settled in an earlier version can go.
+   Do not delete it. An item that was settled in an earlier version can go. This holds for What matters and Risks. Steps of the
+   paths, impact rows and suggestions can go when they are not true or not needed any more.
+   When its code is gone too, make it a `guess` without `data-at` and `<pre>`, or name the old lines with `old:`.
 6. Keep the `id` on each item, also when you change its title. Marks and questions hang on it.
-7. Keep Suggestions, unless the user asked for a new code review. Settle the ones that were done.
+7. Keep Suggestions, unless the user asked for a new code review. Settle the ones that were done. A comment that its author deleted
+   goes with its item.
 
 Then run finish.py (step 4 in [SKILL.md](SKILL.md)). It keeps the version before. Tell the user which commits
 the guide now covers and what is new in it.
+
+## Only a correction
+
+With `--again` the PR can be as it was. Then only what the user or a reader found is to do. Look at each finding in the code
+first: it can be wrong too. Correct the same thing everywhere it is told. Check your corrections yourself, and let a subagent do it when
+they change what the guide says about a risk. In What is missing, under `unread`, say who checked what.
+
+## The guide is from an earlier version, or the PR outgrew it
+
+- The first screen of the draft holds `…`: the guide is from version 0.6.0, which told less. The new places are open: the main risk, where to
+  start, `data-tests` on risky items, and What is missing. Fill them ([content.md](content.md)). Then look for what is told twice, and keep it once.
+- `GROWN`: the PR was tiny and is not any more. The draft has the parts of a full guide, open. start.py printed the files, the description and the comments again. Read the whole PR and fill them. What
+  stood in the short guide stays, with its ids.
 
 ## The guide is written again
 

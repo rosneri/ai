@@ -15,6 +15,7 @@ the last run, the guide is brought up to date here and there is nothing to fill 
   --folder FOLDER  where a new guide goes, ~/pr-review-guides by default
   --guide FILE     use this guide, when find.py cannot tell which one it is
   --scratch        write the guide again from nothing. Marks and questions stay
+  --full           all parts, also for a pull request under 20 changed lines
   --again          give the draft of the guide also when nothing changed, to add to it
 
 Exit code 3: the pull request cannot be read. Nothing was written.
@@ -28,6 +29,7 @@ import shlex
 import sys
 import time
 import uuid
+from functools import lru_cache
 from pathlib import Path
 
 import changes
@@ -36,13 +38,17 @@ import record
 from content import digest
 from facts import NoFacts, gather, has
 from find import find
-from finish import built, finish, report
-from guides import read_whole, state_dir
+from finish import built, claims, finish, report
+from guides import read_whole, state_dir, tool_version
 from identity import Identity, identity_of
+from shape import NEEDS, in_parts, moves_in, shape_of, weaker_tests
 from source import NoCode, clean, git
 
 LONG = 6000
 DAYS = 14  # A draft is kept this long.
+
+
+compared = lru_cache(maxsize=None)(changes.compare)
 
 
 def same_commits(one: dict, other: dict) -> bool:
@@ -112,7 +118,7 @@ def commands(facts: dict) -> list[str]:
         "",
         "READ THE CODE (never check anything out)",
         f"  the change to a file   {git_here} diff -M {start} {head} -- PATH",
-        f"  a whole file           {git_here} show {head}:PATH | cat -n",
+        f"  a whole file           {git_here} show {head}:PATH | cat -n      (long output is cut: add | sed -n 1,400p)",
         f"  before the change      {git_here} show {start}:PATH | cat -n",
         f"  who uses a name        {git_here} grep -n NAME {head}",
     ]
@@ -134,10 +140,51 @@ def files(facts: dict) -> list[str]:
     return lines
 
 
+SHAPES = {
+    "short": "one page, because fewer than 20 lines change. For all parts: --full",
+    "documents": "for documents only: no walks and no diagrams, unless they help",
+    "removal": "for a removal: who still needs what is gone, and the way back",
+    "full": "all parts",
+}
+
+
+INDENTED = ", INDENTED DIFFERENTLY: a condition or a loop around it can be new or gone"
+
+
+def form_of(facts: dict, old: dict, full: bool) -> None:
+    """Which parts the guide has. A guide does not get shorter again while the pull request goes on."""
+    was = (old.get("shape") or "full") if old else ""
+    facts["shape"] = shape_of(facts["files"], full or was == "full")
+    facts["parts"] = facts["shape"] != "short" and in_parts(facts["files"])
+    facts["moves"], facts["weaker"] = moves_in(facts), weaker_tests(facts)
+
+
+def hints(facts: dict) -> list[str]:
+    parts = ", in parts that can be read one at a time" if facts["parts"] else ""
+    lines = ["", f"SHAPE  {facts['shape']}{parts}: {SHAPES[facts['shape']]}"]
+    if facts["moves"]:
+        lines += ["", "ONLY MOVED (the guide says so on these lines)"]
+        lines += [f"  {one['path']}:{one['first']}-{one['last']}  from {one['from']}:{one['line']}{INDENTED if one.get('indented') else ''}" for one in facts["moves"][:40]]
+        if len(facts["moves"]) > 40:
+            lines.append(f"  and {len(facts['moves']) - 40} more blocks")
+    if facts["weaker"]:
+        lines += ["", "TESTS REMOVED OR WEAKER (look at each, and say in What is missing what it means)"]
+        lines += [f"  {one}" for one in facts["weaker"][:40]]
+    else:
+        lines += ["", "TESTS  none was removed or switched off, by a look at names and counts. What the change breaks is for you to find"]
+    return lines
+
+
+def written(commit: dict) -> str:
+    """A commit's title, and what else its author wrote in it."""
+    body = commit["body"] if len(commit["body"]) <= 1000 else f"{commit['body'][:1000]} [cut]"
+    return "\n    ".join([f"{commit['id'][:10]} {commit['title']}", *body.split("\n")]).rstrip()
+
+
 def everything(facts: dict) -> list[str]:
     """What the pull request says, for a guide that starts from nothing."""
     lines = ["", data("description", facts["description"] or "(empty)")]
-    lines += ["", data("commits", "\n".join(f"{one['id'][:10]} {one['title']}" for one in facts["commits"]))]
+    lines += ["", data("commits", "\n".join(map(written, facts["commits"])))]
     if facts["comments"]:
         lines += ["", data("comments", "\n\n".join(map(said, facts["comments"])))]
     else:
@@ -149,12 +196,14 @@ def changed_files(facts: dict, old: dict) -> list[tuple[str, str]]:
     """State and path of each file whose change in this pull request is not the one the guide describes."""
     before = {file["path"]: file["own"] for file in old["files"]}
     now = {file["path"]: file for file in facts["files"]}
-    gone = [("gone", path) for path in before if path not in now]
+    names = draft.renamed(old["files"], facts["files"])
+    came = {new: was for was, new in names.items()}
+    gone = [("gone", path) for path in before if path not in now and path not in names]
     try:
         # While git still has the old commit, it can also tell when lines only changed their place.
-        found = changes.compare(facts["folder"], facts["base"], old["head"], facts["head"])
+        found = compared(facts["folder"], facts["base"], old["head"], facts["head"])
     except changes.CannotTell:
-        rows = [("new" if path not in before else "changed", path) for path in now if before.get(path) != now[path]["own"]]
+        rows = [("renamed" if path in came else "new" if path not in before else "changed", path) for path in now if before.get(path) != now[path]["own"]]
         return rows + gone
     states = {clean(path): state for state, path, _command in found}
     for path, file in now.items():
@@ -163,7 +212,8 @@ def changed_files(facts: dict, old: dict) -> list[tuple[str, str]]:
         elif before.get(path) == file["own"]:
             file["own"] += f"-{facts['head'][:8]}"  # The same lines in another place are a change.
     rows = [(states.get(path, "new"), path) for path in now if path in states or path not in before]
-    return [("new" if path not in before else "changed" if state == "new" else state, path) for state, path in rows] + gone
+    rows = [("renamed" if path in came else "new" if path not in before else "changed" if state == "new" else state, path) for state, path in rows]
+    return rows + gone
 
 
 def old_drafts(folder: Path, name: str) -> list[str]:
@@ -174,9 +224,11 @@ def old_drafts(folder: Path, name: str) -> list[str]:
         if time.time() - path.stat().st_mtime > DAYS * 86400:
             for one in folder.glob(f"{path.stem}.*"):
                 one.unlink(missing_ok=True)
-        elif path.stem.rpartition("-")[0] == name and text.is_file() and not path.with_suffix(".done").exists():
-            known = json.loads(path.read_text(encoding="utf-8")).get("draft")
-            if known != digest(text.read_text(encoding="utf-8")):
+        elif path.stem.rpartition("-")[0] == name and text.is_file():
+            done = path.with_suffix(".done")
+            now = digest(text.read_text(encoding="utf-8"))
+            ended = done.is_file() and done.read_text(encoding="utf-8") in ("", now)  # Empty: written before 0.7.0.
+            if not ended and json.loads(path.read_text(encoding="utf-8")).get("draft") != now:
                 found.append(f"UNFINISHED DRAFT of an earlier run, left as it is: {text}")
     return found
 
@@ -188,11 +240,13 @@ def show_change(facts: dict, old: dict, state: str, path: str) -> str:
         return "the pull request does not change it any more"
     if state == "changed" and has(facts["folder"], old["head"]):
         try:
-            rows = changes.compare(facts["folder"], facts["base"], old["head"], facts["head"])
+            rows = compared(facts["folder"], facts["base"], old["head"], facts["head"])
             return next(command for _state, name, command in rows if clean(name) == path)
         except (changes.CannotTell, StopIteration):
             pass
-    return f"{here} diff -M {facts['start'][:12]} {facts['head'][:12]} -- {shlex.quote(path)}"
+    was = next((file["was"] for file in facts["files"] if file["path"] == path and file.get("was")), "")
+    both = f"{shlex.quote(was)} {shlex.quote(path)}" if was else shlex.quote(path)
+    return f"{here} diff -M {facts['start'][:12]} {facts['head'][:12]} -- {both}"
 
 
 def find_guide(facts: dict, args: argparse.Namespace) -> tuple[Path | None, Path, list[Path]]:
@@ -208,6 +262,12 @@ def find_guide(facts: dict, args: argparse.Namespace) -> tuple[Path | None, Path
     return (same[0] if same else None), new, unclear
 
 
+def is_about(known: Identity, facts: dict, ref: str) -> bool:
+    """Whether a guide is about this pull request, or about its branch from before there was one."""
+    same_repo = known.repo.lower() == facts["name"].lower() or f"/{known.repo}/pull/".lower() in ref.lower()  # It can have a new name.
+    return same_repo and (known.pull == facts["number"] if known.pull else known.branch == facts["branch"])
+
+
 def wanted_name(facts: dict) -> str:
     return Identity(facts["name"], facts["number"], facts["branch"]).name
 
@@ -220,6 +280,7 @@ def main() -> int:
     ap.add_argument("--guide", type=Path, help=argparse.SUPPRESS)
     ap.add_argument("--again", action="store_true", help=argparse.SUPPRESS)
     ap.add_argument("--scratch", action="store_true", help=argparse.SUPPRESS)
+    ap.add_argument("--full", action="store_true", help=argparse.SUPPRESS)
     args = ap.parse_args()
     if args.guide and not args.guide.expanduser().is_file():
         ap.error(f"no such guide: {args.guide}")
@@ -241,6 +302,12 @@ def main() -> int:
     if not re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9._-]*", facts["guide"]):
         facts["guide"] = wanted_name(facts)  # A file name, whatever the guide says.
     facts["run_before"] = old.get("run", "")
+    known = identity_of(page)
+    if args.guide and known.key and not is_about(known, facts, args.ref):
+        about_it = f"{known.repo} #{known.pull}" if known.pull else f"the branch {known.branch} of {known.repo}"
+        print(f"{guide} is the guide of {about_it}, not of this one. Name what it is about, or leave out --guide.\nNothing was written.")
+        return 3
+    form_of(facts, {} if args.scratch else old, args.full)
     lines = about(facts)
     for one in unclear:
         lines.append(f"could be it   {one}  (it does not say for which pull request. Left alone. --guide uses it)")
@@ -263,11 +330,15 @@ def main() -> int:
             print(f"\nNOTHING CHANGED in the pull request since the guide{gone_by}. The guide is up to date.")
             report(page_path, problems, drawn)
             return 0
-        lines += ["", f"UPDATE the guide {guide}", f"It covers {old['head'][:12]}. Since then:"]
+        changed = files_changed or look or new_comments or edited or about_it or facts["since"]
+        lines += ["", f"UPDATE the guide {guide}", f"It covers {old['head'][:12]}. {'Since then:' if changed else 'The pull request did not change since then.'}"]
         lines += [f"  commit    {one['id'][:10]} {one['title']}" for one in facts["since"]]
         lines += [f"  {state:<9} {path}\n            {show_change(facts, old, state, path)}" for state, path in files_changed]
         lines += [f"  moved     the code at {place} is not as it was: see data-lost in the draft" for place in look]
         lines += [f"  edited    the {name}" for name in about_it]
+        grown = set(NEEDS[facts["shape"]]) - set(NEEDS.get(old.get("shape", ""), NEEDS["full"]))
+        if grown:
+            lines.append(f"  GROWN     the guide too, from {old['shape']} to {facts['shape']}. The draft has the new parts, still empty: see content.md")
         if "description" in about_it:
             lines += ["", data("description", facts["description"] or "(empty)")]
         for title, these in (("new comments", new_comments), ("edited comments", edited)):
@@ -275,15 +346,19 @@ def main() -> int:
                 lines += ["", data(title, "\n\n".join(map(said, these)))]
         if gaps:
             was = "The guide was not complete" if old["problems"] else "The guide is not complete any more"
+            if old["version"] != tool_version() and not old["problems"]:
+                was = f"The guide is from version {old['version']}. This version tells more"
             lines += ["", f"{was}. What is missing:", *(f"  - {one}" for one in gaps)]
-        lines += commands(facts)
+        lines += hints(facts) + commands(facts)
+        if grown or args.again:  # Its new parts are about the whole pull request.
+            lines += files(facts) + everything(facts)
         lines += ["", "The draft holds the guide as it is. Change only what is not true any more, and add what is new. See update.md."]
     else:
         text = draft.new(facts)
         facts["before"], facts["old"] = {}, {"editor": old.get("editor", "")}
         head = identity_of(page).head if page else ""
         facts["since"] = commits_since(facts, old, head)
-        lines += files(facts) + commands(facts) + everything(facts)
+        lines += files(facts) + hints(facts) + commands(facts) + everything(facts)
         if guide:
             why = "you asked for that" if args.scratch else "the guide is from before version 0.6.0"
             lines += ["", f"WRITE THE GUIDE AGAIN, from the whole pull request: {why}.", f"The old one is {guide}"]
@@ -299,6 +374,9 @@ def main() -> int:
     facts["draft"] = digest(text)
     target.write_text(text, encoding="utf-8")
     target.with_suffix(".json").write_text(json.dumps(facts), encoding="utf-8")
+    if facts["before"]:  # Claims whose code is as it was need no second look.
+        shown = "\n".join(map(digest, claims(facts, text, lost=False)))
+        target.with_suffix(".shown").write_text(shown, encoding="utf-8")
     lines += ["", f"DRAFT   {target}", f"THEN    python3 {shlex.quote(str(Path(__file__).with_name('finish.py')))} {shlex.quote(str(target))}"]
     print("\n".join(lines).encode("utf-8", "replace").decode())
     return 0

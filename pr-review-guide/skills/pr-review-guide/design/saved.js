@@ -24,8 +24,8 @@
   });
   const own = () => read(OWN).map(withId);
 
-  const nothing = { read: {}, questions: [], gone: [], place: "" };
-  let state = given ? given.saved || nothing : { ...nothing, questions: own() };
+  const nothing = { read: {}, closed: {}, questions: [], gone: [], place: "", note: "" };
+  let state = given ? { ...nothing, ...given.saved } : { ...nothing, questions: own() };
   let version = given?.version;
   let unsent = given ? waitingRoom.take().flat() : [];
   let sending = false;
@@ -37,12 +37,15 @@
   // The same changes that reader.py makes on disk.
   function apply(to, step) {
     const at = (id) => to.questions.findIndex((one) => one.id === id);
-    if (step.do === "read") {
+    const marked = { read: to.read, close: to.closed }[step.do];
+    if (marked) {
       for (const [id, mark] of Object.entries(step.items)) {
-        const marks = (to.read[id] || "").split(" ").filter((one) => one && one !== mark);
-        to.read[id] = [...marks, mark].slice(-5).join(" ");
+        const marks = (marked[id] || "").split(" ").filter((one) => one && one !== mark);
+        marked[id] = [...marks, mark].slice(-5).join(" ");
       }
     } else if (step.do === "unread") for (const id of step.items) delete to.read[id];
+    else if (step.do === "open") for (const id of Object.keys(step.items)) delete to.closed[id];
+    else if (step.do === "note") to.note = step.note;
     else if (step.do === "delete") {
       to.questions = to.questions.filter((one) => one.id !== step.id);
       to.gone.push(step.id);
@@ -66,7 +69,7 @@
       say(answer.reason, { seen: true });
       return;
     }
-    state = answer.saved;
+    state = { ...nothing, ...answer.saved };
     for (const step of unsent) apply(state, step);
     tell();
   }
@@ -151,6 +154,7 @@
   prg.saved = {
     onDisk: Boolean(given),
     change,
+    state: () => state,
     read: () => state.read,
     questions: () => state.questions,
     place: () => state.place,

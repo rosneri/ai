@@ -10,6 +10,7 @@ import re
 import shutil
 import subprocess
 import tempfile
+from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 from urllib.parse import quote
 
@@ -25,7 +26,7 @@ class NoFacts(Exception):
 
 PULL_URL = re.compile(rf"(?:https?://)?github\.com/({NAME})/pull/(\d+)")
 REMOTE = re.compile(r"github\.com[:/]([^/]+/[^/]+?)(?:\.git)?/?$")
-FORMAT = 1
+FORMAT = 2
 
 GENERATED = (
     "package-lock.json yarn.lock pnpm-lock.yaml bun.lock bun.lockb npm-shrinkwrap.json Cargo.lock poetry.lock uv.lock "
@@ -217,15 +218,10 @@ def files_of(folder: str, start: str, head: str) -> list[dict]:
             path, index = sizes[index + 2], index + 2
         counts[path] = (added, removed)
         index += 1
-    found = []
     machine = made_by_machine(folder, head)
-    index = 0
     states = {"A": "added", "D": "deleted", "M": "changed", "R": "moved", "T": "changed", "C": "added"}
-    while index < len(names) - 1:
-        state = names[index][:1]
-        moved = state in "RC"
-        was, path = (names[index + 1], names[index + 2]) if moved else ("", names[index + 1])
-        index += 3 if moved else 2
+
+    def entry_of(state: str, was: str, path: str) -> dict:
         added, removed = counts.get(path, ("0", "0"))
         text, no_text = "", False
         try:
@@ -255,8 +251,17 @@ def files_of(folder: str, start: str, head: str) -> list[dict]:
             entry["was"] = clean(was)
         if no_text or path != clean(path):  # A picture, a submodule, or a name that no link can hold.
             entry["binary"] = True
-        found.append(entry)
-    return found
+        return entry
+
+    found = []
+    index = 0
+    while index < len(names) - 1:
+        state = names[index][:1]
+        moved = state in "RC"
+        found.append((state, names[index + 1] if moved else "", names[index + 2 if moved else index + 1]))
+        index += 3 if moved else 2
+    with ThreadPoolExecutor(8) as pool:  # Each waits for git.
+        return list(pool.map(lambda one: entry_of(*one), found))
 
 
 def own_mark(folder: str, start: str, head: str, path: str, was: str = "", hidden: bool = False) -> str:
@@ -402,16 +407,17 @@ def of_range(folder: str, base: str, head: str, branch: str) -> dict:
         "target": "",
         "branch": branch,
         "description": "",
-        "tickets": tickets_in(repo, ticket_words(branch), *(one["title"] for one in commits["commits"])),
+        "tickets": tickets_in(repo, ticket_words(branch), *(f"{one['title']}\n{one['body']}" for one in commits["commits"])),
         "comments": [],
     }
 
 
 def code_facts(folder: str, repo: str, start: str, head: str, base: str) -> dict:
-    log = git(folder, "log", "--reverse", "--no-merges", "--format=%H%x1f%an%x1f%aI%x1f%s", f"{start}..{head}")
+    log = git(folder, "log", "--reverse", "--no-merges", "--format=%H%x00%an%x00%aI%x00%s%x00%b%x00", f"{start}..{head}")
     # Commits that came in from the target branch are not the pull request's own.
     others = set(git(folder, "rev-list", head, f"^{start}", "--no-merges").split())
-    rows = [clean(line).split("\x1f") for line in log.split("\n") if line]
+    words = [clean(one) for one in log.split("\0")[:-1]]  # Git allows every other sign in a message.
+    rows = [[one.strip("\n") for one in words[at : at + 5]] for at in range(0, len(words), 5)]
     files = files_of(folder, start, head)
     return {
         "format": FORMAT,
@@ -421,7 +427,9 @@ def code_facts(folder: str, repo: str, start: str, head: str, base: str) -> dict
         "head": head,
         "base": changes.commit(folder, base, "target"),
         "start": start,
-        "commits": [{"id": r[0], "author": r[1], "when": r[2], "title": r[3]} for r in rows if r[0] in others],
+        "commits": [
+            {"id": r[0], "author": r[1], "when": r[2], "title": r[3], "body": r[4].strip()} for r in rows if r[0] in others
+        ],
         "not_committed": 0,
         "on_github": bool(repo) and bool(git(folder, "branch", "-r", "--contains", head).strip()),
         "files": files,

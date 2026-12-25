@@ -13,26 +13,185 @@
   let chain = Promise.resolve();
 
   const themeNow = () => (isDark() ? "dark" : "default");
+
+  // The pictures use the page's own colors, and the classes that a review can use mean the same in
+  // every guide: how risky, and what the pull request adds or changes.
+  const COLORS = {
+    dark: {
+      back: "#161b22",
+      box: "#21262d",
+      line: "#6e7681",
+      text: "#e6edf3",
+      quiet: "#9aa4ae",
+      risk: "#ffa657",
+      high: "#5a2d0c",
+      medium: "#33251a",
+      added: "#3d444d",
+    },
+    default: {
+      back: "#f6f8fa",
+      box: "#ffffff",
+      line: "#8c959f",
+      text: "#1f2328",
+      quiet: "#57606a",
+      risk: "#b54708",
+      high: "#ffd8a8",
+      medium: "#fff4e6",
+      added: "#d8dee4",
+    },
+  };
+  const CLASSES = {
+    high: ({ high, risk, text }) => `fill:${high},stroke:${risk},stroke-width:3px,color:${text}`,
+    medium: ({ medium, risk, text }) => `fill:${medium},stroke:${risk},color:${text}`,
+    low: ({ box, line, text }) => `fill:${box},stroke:${line},color:${text}`,
+    changed: ({ text }) => `stroke:${text},stroke-width:3px`,
+    added: ({ added, text }) => `fill:${added},stroke:${text},stroke-width:3px,color:${text}`,
+  };
+  const MEANING = {
+    high: "High risk",
+    medium: "Medium risk",
+    changed: "Changed in this PR",
+    added: "New in this PR",
+  };
+  const OWN = Object.keys(CLASSES).join("|");
+  const usedIn = (source) =>
+    Object.keys(CLASSES).filter((name) =>
+      new RegExp(`:::(?:[\\w-]+,)*${name}\\b|^\\s*class [^\\n]* ${name}\\s*;?$`, "m").test(source),
+    );
+  function dressed(source, theme) {
+    const used = usedIn(source);
+    if (!used.length) return source;
+    const bare = source.replace(new RegExp(`^\\s*classDef (?:${OWN})\\b.*$\\n?`, "gm"), "");
+    const rules = used.map((name) => `classDef ${name} ${CLASSES[name](COLORS[theme])}`);
+    return `${bare.trimEnd()}\n${rules.join("\n")}`;
+  }
+  function looks(theme) {
+    const { back, box, line, text, quiet, risk, medium } = COLORS[theme];
+    return {
+      darkMode: theme === "dark",
+      background: back,
+      primaryColor: box,
+      primaryBorderColor: line,
+      primaryTextColor: text,
+      secondaryColor: box,
+      secondaryBorderColor: line,
+      secondaryTextColor: text,
+      tertiaryColor: back,
+      tertiaryBorderColor: line,
+      tertiaryTextColor: text,
+      lineColor: quiet,
+      textColor: text,
+      mainBkg: box,
+      nodeBorder: line,
+      clusterBkg: back,
+      clusterBorder: line,
+      edgeLabelBackground: back,
+      titleColor: text,
+      noteBkgColor: medium,
+      noteBorderColor: risk,
+      noteTextColor: text,
+      actorBkg: box,
+      actorBorder: line,
+      actorTextColor: text,
+      actorLineColor: line,
+      signalColor: quiet,
+      signalTextColor: text,
+      labelBoxBkgColor: box,
+      labelBoxBorderColor: line,
+      labelTextColor: text,
+      loopTextColor: text,
+      activationBkgColor: line,
+      activationBorderColor: line,
+      sequenceNumberColor: back,
+      attributeBackgroundColorOdd: box,
+      attributeBackgroundColorEven: back,
+      fontSize: "14px",
+    };
+  }
   const seen = (diagram) => diagram.host.getClientRects().length > 0;
 
   async function render(diagram, theme) {
     if (diagram.drawn[theme] !== undefined) return;
     mermaid.initialize({
       startOnLoad: false,
-      theme,
+      theme: "base",
+      themeVariables: looks(theme),
       securityLevel: "strict",
       suppressErrorRendering: true,
       fontFamily: "system-ui, sans-serif",
       flowchart: { htmlLabels: true, padding: 14, wrappingWidth: 280, useMaxWidth: true },
       sequence: { wrap: true, width: 200, actorMargin: 60, useMaxWidth: true },
     });
-    number += 1;
-    try {
-      diagram.drawn[theme] = (await mermaid.render(`diagram-${number}`, diagram.source)).svg;
-    } catch (error) {
-      console.warn("This diagram cannot be drawn:", error);
-      diagram.drawn[theme] = "";
+    diagram.drawn[theme] = "";
+    // As written, when it cannot be drawn with the colors of the page.
+    for (const source of new Set([dressed(diagram.source, theme), diagram.source])) {
+      number += 1;
+      try {
+        diagram.drawn[theme] = (await mermaid.render(`diagram-${number}`, source)).svg;
+        return;
+      } catch (error) {
+        console.warn("This diagram cannot be drawn:", error);
+      }
     }
+  }
+
+  const nameOf = ({ host }) => {
+    const caption = host.closest("figure")?.querySelector("figcaption")?.textContent;
+    const around = host.closest(".card, .step, details.sec");
+    return prg.plain(caption || `Diagram: ${around ? prg.titleOf(around) : "the change"}`);
+  };
+
+  // Under a picture: what its colors mean, and a button that shows it large.
+  function addKey(diagram) {
+    if (diagram.key) return;
+    const used = usedIn(diagram.source).filter((name) => name in MEANING);
+    const open = button("Enlarge", () => enlarge(diagram), { className: "enlarge" });
+    open.ariaLabel = `Enlarge: ${nameOf(diagram)}`;
+    diagram.key = make(
+      "div",
+      { className: "key" },
+      ...used.map((name) => make("span", { className: `k-${name}`, textContent: MEANING[name] })),
+      open,
+    );
+    diagram.host.after(diagram.key);
+  }
+
+  // A picture that is too wide keeps letters that can be read, and scrolls. The button shows it large.
+  function fit({ host }) {
+    const svg = host.querySelector("svg");
+    const wide = svg?.viewBox.baseVal?.width;
+    if (!wide || !host.clientWidth) return;
+    const small = host.clientWidth < wide * 0.75;
+    svg.style.minWidth = small ? `${Math.round(wide * 0.75)}px` : "";
+    host.classList.toggle("wide", small);
+    if (small) host.tabIndex = 0;
+    else host.removeAttribute("tabindex");
+  }
+
+  const large = make("dialog", { id: "large", ariaLabel: "Diagram" });
+  document.body.append(large);
+  function enlarge(diagram) {
+    const svg = diagram.host.querySelector("svg").cloneNode(true);
+    const { width } = svg.viewBox.baseVal;
+    const room = make("div", { className: "room", tabIndex: 0 }, svg);
+    let scale = 1;
+    const zoom = (by) => {
+      scale = Math.max(0.25, Math.min(4, by ? scale * by : (room.clientWidth - 24) / width));
+      svg.style.cssText = `width:${Math.round(width * scale)}px;max-width:none;height:auto`;
+    };
+    const bar = make(
+      "div",
+      { className: "row" },
+      make("b", { textContent: nameOf(diagram) }),
+      button("Smaller", () => zoom(1 / 1.25)),
+      button("Larger", () => zoom(1.25)),
+      button("Fit", () => zoom(0)),
+      button("Close", () => large.close()),
+    );
+    large.replaceChildren(bar, room);
+    large.showModal();
+    zoom(0);
+    if (scale > 1.6) zoom(1.6 / scale);
   }
 
   function put(diagram, theme) {
@@ -42,8 +201,12 @@
     diagram.shown = theme;
     host.classList.toggle("mm-ready", Boolean(svg));
     host.classList.toggle("mm-fail", !svg);
-    if (svg) host.innerHTML = svg;
-    else host.textContent = source;
+    if (svg) {
+      host.innerHTML = svg;
+      host.querySelector("svg").setAttribute("aria-label", nameOf(diagram));
+      addKey(diagram);
+      fit(diagram);
+    } else host.textContent = source;
     addActions(diagram);
   }
 
@@ -91,6 +254,7 @@
   prg.paperReady = () => (mermaid ? queue(() => diagrams, "default", false) : Promise.resolve());
 
   document.addEventListener("prg-view", draw);
+  document.addEventListener("prg-peek", draw);
   document.addEventListener("prg-theme", draw);
   document.addEventListener("prg-paper", (event) => {
     const theme = event.detail ? "default" : themeNow();
@@ -161,7 +325,7 @@
     opener = by;
     const title = nameIn(line);
     const wrong = line.querySelector("ul.wrong, td:nth-child(5) ul")?.cloneNode(true);
-    const links = all("a.btn", line).map((link) => link.cloneNode(true));
+    const links = all("a.btn, a.opens", line).map((link) => link.cloneNode(true));
     popover = make("div", { className: "popover", role: "dialog", ariaLabel: title });
     popover.append(make("b", { textContent: title }), ...(wrong ? [wrong] : []), ...links);
     popover.addEventListener("click", (event) => {
@@ -180,6 +344,7 @@
   function place(diagram) {
     const { host, actions = [] } = diagram;
     if (!seen(diagram)) return;
+    fit(diagram);
     const frame = host.getBoundingClientRect();
     for (const { act, box } of actions) {
       // Outside the box's top right corner, never over its label.

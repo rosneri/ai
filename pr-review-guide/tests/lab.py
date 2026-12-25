@@ -71,22 +71,28 @@ def diagram(source: str = FLOW) -> str:
 
 
 def step(title: str) -> str:
-    return f"<section><h2>{title}</h2><ul><li>A transfer must reach one card.</li></ul><figure>{diagram()}<figcaption>Flowchart</figcaption></figure></section>"
+    drawing = diagram(FLOW.replace("Transfer", title))
+    return f"<section><h2>{title}</h2><ul><li>A transfer must reach one card.</li></ul><figure>{drawing}<figcaption>Flowchart</figcaption></figure></section>"
+
+
+CLOSE = """<article data-file="src/card.repository.ts"><p>Holds the lock.</p>
+  <ul><li data-at="src/card.repository.ts:9">Does the lock end?</li><li>The timeout.</li></ul></article>"""
 
 
 def filled(files: str = "", more: str = "") -> str:
     """A draft with everything in it."""
     files = files or (
-        '<table data-tier="close"><tr data-file="src/card.repository.ts"><td>Holds the lock.</td><td>The timeout.</td></tr></table>'
-        '<table data-tier="skim"><tr data-file="src/card.repository.spec.ts"><td>One case.</td></tr></table>'
-        '<table data-tier="skip"><tr data-file="package-lock.json"><td>Generated.</td></tr></table>'
+        f"{CLOSE}"
+        '<table data-tier="skim"><tr data-file="src/card.repository.spec.ts"><td>One case, with a card that is there.</td></tr></table>'
+        '<table data-tier="skip"><tr data-file="package-lock.json"><td>Written by npm.</td></tr></table>'
     )
     return f"""<main>
 <!-- a note for the writer -->
 <section id="lesson">{step("The pieces")}{step("What happens today")}</section>
 <section id="story">{step("The case")}</section>
 <section id="technical">{step("The files")}</section>
-<section id="tldr"><ul><li>A reissue locks the card row.</li><li>A transfer waits for it.</li></ul></section>
+<section id="tldr"><p>A reissue locks the card row, and a transfer waits for it.</p>
+  <p data-item="matters-lock">A payout can reach the closed card.</p><p data-file="src/card.repository.ts">The lock is there.</p></section>
 <section id="why" data-ticket="Read."><p><b>Transfers fail while a card is reissued.</b></p>
   <ul><li data-how="said"><q>12 failures a week</q>, says the description.</li></ul></section>
 <section id="journey">{diagram(LANES)}</section>
@@ -94,20 +100,23 @@ def filled(files: str = "", more: str = "") -> str:
   <ul data-nodes><li data-node="A" data-at="src/transfer.service.ts:6">Transfer</li></ul>
   <h3>Changes and risks</h3>
   <table>
-    <tr data-risk="high" data-how="seen" data-at="src/card.repository.ts:9" data-node="B">
+    <tr data-item="matters-lock" data-how="seen" data-at="src/card.repository.ts:9" data-node="B">
       <td><code>CardRepository.reissue</code></td><td><ul><li>Direct: <code>TransferService.send</code></li></ul></td>
+    </tr>
+    <tr data-risk="low" data-how="seen" data-at="src/card.repository.ts:14">
+      <td><code>CardRepository.close</code></td><td><ul><li>Direct: nobody</li></ul></td>
       <td><ul><li><b>Risk:</b> a payout reaches the wrong card.</li></ul></td><td><ul><li>A transfer runs during the reissue.</li></ul></td>
     </tr>
   </table></section>
 <section id="matters">
-  <article data-risk="high" data-kind="Business logic" data-how="seen" data-at="src/card.repository.ts:9">
+  <article id="matters-lock" data-risk="high" data-kind="Business logic" data-how="seen" data-at="src/card.repository.ts:9" data-tests="src/card.repository.spec.ts:1-3">
     <h4>A card row is locked</h4>
     <ul><li>The repository locks the row.</li></ul>
     <pre data-at="src/card.repository.ts:8-13"></pre>
     <figure>{diagram()}<figcaption>Flowchart</figcaption></figure>
     <details><ul><li>The lock covers <code>cards</code> only.</li></ul></details>
   </article>
-  <article data-risk="medium" data-kind="Decision" data-how="guess">
+  <article data-risk="medium" data-kind="Decision" data-how="guess" data-tests="none: looked in src/card.repository.spec.ts">
     <h4>Transfers read without a lock</h4>
     <ul><li>The service only reads.</li></ul>
     <pre data-at="src/transfer.service.ts:6-9"></pre>
@@ -119,16 +128,48 @@ def filled(files: str = "", more: str = "") -> str:
 <section id="modules">{diagram()}</section>
 <section id="api" data-none="No endpoint changes."></section>
 <section id="risks">
-  <article data-risk="high" data-how="guess"><h4>A long lock blocks payouts</h4><ul><li>Nothing limits it.</li></ul></article>
-  <h3>Questions for the author</h3><ul><li>How long can the lock last?</li></ul></section>
-<section id="notread"><ul><li>Callers in the admin app.</li></ul></section>
+  <article data-risk="high" data-how="guess" data-tests="none: no test sets a limit"><h4>A long lock blocks payouts</h4><ul><li>Nothing limits it.</li></ul></article>
+  <h3>Questions for the author</h3><ul data-asks><li>How long can the lock last?</li></ul></section>
+<section id="missing"><ul data-gap="description"><li data-how="seen" data-at="src/card.repository.ts:9">It says nothing about the lock.</li></ul>
+  <ul data-gap="ticket" data-none="The ticket could not be opened."></ul>
+  <ul data-gap="unread"><li>Callers in the admin app.</li></ul></section>
 {more}
 </main>
 """
 
 
+SHORT = f"""<main><section id="tldr"><p>A reissue locks the card row.</p><p data-item="matters-lock">The lock can last long.</p>
+<p data-file="src/card.repository.ts">The lock.</p></section>
+<section id="matters"><article id="matters-lock" data-risk="medium" data-how="guess" data-tests="none: read the one test">
+<h4>Nothing limits the lock</h4><ul><li>Two requests wait for each other.</li></ul></article></section>
+<section id="files">{CLOSE}<table data-tier="skim"><tr data-file="src/card.repository.spec.ts" data-unread><td>One case for the lock.</td></tr></table></section>
+<section id="missing"><ul data-gap="description" data-none="It names the lock."></ul><ul data-gap="ticket" data-none="Not opened: no access."></ul>
+<ul data-gap="unread"><li>The callers.</li></ul></section></main>
+"""
+FOLDERS = ("cards", "pay", "users")
+MANY = {f"src/{folder}/{at}.ts": f"export const a = {at};\n" * 60 for folder in FOLDERS for at in range(9)}
+
+
+def large() -> str:
+    """A pull request of 27 files, in three parts."""
+    parts = [
+        f"""<section id="part-{at}" data-part="{name}"><p>About {name}.</p>
+<article id="matters-{name}" data-risk="medium" data-kind="Decision" data-how="guess" data-tests="none: no test"><h4>{name} is new</h4><ul><li>It stands alone.</li></ul></article>
+<article data-file="src/{name}/1.ts"><p>The first of {name}.</p></article>
+<table data-tier="skim"><tr data-file="src/{name}/*"><td>Constants, one in each line.</td></tr></table></section>"""
+        for at, name in enumerate(FOLDERS, 1)
+    ]
+    whole = re.sub(r'<section id="matters">.*?</section>\n<section id="files">.*?</section>\n', "".join(parts), filled(), flags=re.S)
+    whole = re.sub(r"<table>.*?</table>", "", whole, flags=re.S).replace("src/card.repository.ts:9", "src/cards/1.ts:9").replace("src/transfer.service.ts:6", "src/pay/1.ts:6")
+    return whole.replace('data-item="matters-lock"', 'data-item="matters-cards"').replace('data-file="src/card.repository.ts"', 'data-file="src/cards/1.ts"').replace(
+        '<article data-risk="high" data-how="guess" data-tests="none: no test sets', '<article data-risk="low" data-how="guess" data-tests="none: no test sets'
+    )
+
+
 class PullCase(ToolCase):
     """acme/api#7 changes card.repository.ts. main can move on, and the branch can be rebased."""
+
+    form = ("--full",)  # All parts, though the pull request is tiny.
 
     def setUp(self) -> None:
         super().setUp()
@@ -221,7 +262,7 @@ class PullCase(ToolCase):
         self.git("switch", "-q", branch)
 
     def start(self, ref: str = "https://github.com/acme/api/pull/7", *more: object, code: int = 0) -> str:
-        done = self.run_tool("start.py", ref, *more)
+        done = self.run_tool("start.py", ref, *self.form, *more)
         self.assertEqual(done.returncode, code, done.stdout + done.stderr)
         found = re.search(r"^DRAFT   (.+)$", done.stdout, re.M)
         self.draft = Path(found.group(1)) if found else None
@@ -273,6 +314,16 @@ def main() -> None:
             text = text.replace("Nothing limits it.", "It is limited to 500 ms.")
             self.finish(text.replace('<article data-risk="medium"', '<article data-settled="Checked." data-risk="medium"'))
             shutil.copyfile(self.guide, out / "second.html")
+            self.guide.unlink()
+            self.form = ()
+            for name, files, text in (("short", {"src/card.repository.ts": LOCKED, "src/card.repository.spec.ts": TEST}, SHORT), ("large", MANY, large())):
+                self.git("reset", "-q", "--hard", "main")
+                self.commit(name, files)
+                self.push()
+                self.start()
+                self.finish(text)
+                shutil.copyfile(self.guide, out / f"{name}.html")
+                self.guide.unlink()
             shutil.copytree(self.repo, out / "repo", dirs_exist_ok=True)
 
     lab = Lab()

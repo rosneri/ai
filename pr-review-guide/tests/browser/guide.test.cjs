@@ -25,7 +25,8 @@ async function open(place = "") {
 }
 const button = (page, name) => page.getByRole("button", { name, exact: true });
 const step = (page, name) => page.getByRole("heading", { level: 2, name });
-const toDetailed = (page) => button(page, "Detailed").click();
+const to = (page, view) => page.locator(`#views a[data-view=${view}]`).click();
+const toDetailed = (page) => to(page, "detailed");
 const inWindow = (locator) =>
   locator.evaluate((node) => {
     const box = node.getBoundingClientRect();
@@ -41,8 +42,8 @@ async function ask(page, target, text) {
 // What is on disk, next to the guide.
 async function saved(page, name = "acme-api-3318") {
   await page.waitForFunction(() => {
-    const unsent = localStorage.getItem(`prg-unsent:${location.pathname}`);
-    return !unsent || unsent === "[]";
+    const waiting = `prg-unsent:${location.pathname}`; // And the name of the tab.
+    return !Object.keys(localStorage).some((key) => key.startsWith(waiting));
   });
   return lab.reader(name);
 }
@@ -57,6 +58,7 @@ test("Back and Next are on the screen in every window and step", async () => {
     [390, 700],
   ]) {
     await page.setViewportSize({ width, height });
+    await page.goto(`${page.url().split("#")[0]}#lesson-1`);
     for (let count = 0; count < 2; count += 1) {
       await page.locator(".step:visible figure svg").waitFor();
       assert.ok(await inWindow(page.locator(".walknav button").nth(1)), `${width}x${height}`);
@@ -72,49 +74,56 @@ test("Back and Next are on the screen in every window and step", async () => {
 
 test("the browser's Back and Forward go through the guide", async () => {
   const page = await open();
+  await to(page, "lesson");
   await step(page, "The pieces").waitFor();
   await button(page, "Next").click();
   await step(page, "Today").waitFor();
   await toDetailed(page);
-  await page.getByText("How files were classified").waitFor();
+  await page.locator("#matters").waitFor();
   await page.goBack();
   await step(page, "Today").waitFor();
   await page.goBack();
   await step(page, "The pieces").waitFor();
+  await page.goBack();
+  await page.getByText("What it does").waitFor();
+  await page.goForward();
   await page.goForward();
   await step(page, "Today").waitFor();
   await page.reload();
   await step(page, "Today").waitFor();
 });
 
-test("Next goes from one walk to the other and the arrows do the same", async () => {
+test("every way to read ends on the last screen, with the keyboard too", async () => {
   const page = await open();
-  for (let count = 0; count < 4; count += 1) await page.keyboard.press("ArrowRight");
+  const last = page.getByRole("heading", { level: 2, name: "What is open" });
+  for (let count = 0; count < 5; count += 1) await page.keyboard.press("ArrowRight");
   await step(page, "Where to look").waitFor();
-  await button(page, "Next: Story").click();
-  await step(page, "The case").waitFor();
+  await button(page, "Finish").click();
+  await last.waitFor();
   await page.keyboard.press("ArrowLeft");
   await step(page, "Where to look").waitFor();
+  for (const view of ["story", "technical"]) {
+    await to(page, view);
+    while (!(await last.isVisible())) await page.keyboard.press("ArrowRight");
+  }
+  await toDetailed(page);
+  await last.waitFor();
+  await to(page, "lesson");
   await button(page, "Show all steps").click();
   assert.equal(await page.locator("#lesson .step:visible").count(), 5);
   await page.locator("#toc a").nth(3).click();
   assert.equal(await page.locator("#lesson .step:visible").count(), 5);
 });
 
-test("the size bar shows its parts, also after Fold all", async () => {
+test("the first screen has the size, also of an older guide", async () => {
   const page = await open();
-  await toDetailed(page);
   const widths = () =>
     page
-      .locator(".size .bar > span")
+      .locator("#start .bar > span")
       .evaluateAll((parts) => parts.map((part) => Math.round(part.offsetWidth)));
   const [source, tests, other] = await widths();
   assert.ok(source > tests && tests > other && other > 50, `${source}, ${tests}, ${other}`);
-  await button(page, "Fold all").click();
-  await button(page, "Open all").click();
-  await page.waitForFunction(() => document.querySelector(".size .bar > span").offsetWidth > 100);
-  await page.setViewportSize({ width: 500, height: 700 });
-  await page.locator(".size .lbl.out").first().waitFor();
+  assert.equal(await page.locator("#start .legend > span:visible").count(), 3);
 });
 
 test("Copy on a diff gives the code after the change", async () => {
@@ -158,6 +167,7 @@ test("a box in a diagram opens its links", async () => {
 
 test("Go to on a question opens the right view, both ways", async () => {
   const page = await open();
+  await to(page, "lesson");
   await button(page, "Next").click();
   await ask(page, page.locator(".step:visible li").nth(1), "About the lesson");
   await toDetailed(page);
@@ -252,6 +262,7 @@ test("a typed question is not lost and each step can be undone", async () => {
   const page = await open();
   await page.keyboard.press("Alt+q");
   await page.getByText("Select some text in the guide first").waitFor();
+  await to(page, "lesson");
   await page.locator(".step:visible li").first().selectText();
   await page.keyboard.press("Alt+q");
   const field = page.getByPlaceholder("Your question");
@@ -284,6 +295,7 @@ test("a typed question is not lost and each step can be undone", async () => {
 
 test("two tabs with one guide lose no question and no typed text", async () => {
   const page = await open();
+  await to(page, "lesson");
   await ask(page, page.locator(".step:visible li").first(), "First");
   const other = await lab.page(page.url());
   await button(page, "Questions 1").click();
@@ -309,6 +321,7 @@ test("two tabs with one guide lose no question and no typed text", async () => {
 
 test("unfinished text stays with the text it is about", async () => {
   const page = await open();
+  await to(page, "lesson");
   await page.locator(".step:visible li").first().selectText();
   await page.keyboard.press("Alt+q");
   await page.getByPlaceholder("Your question").fill("About the first line");
@@ -337,15 +350,15 @@ test("focus mode follows the contents and ends with the view", async () => {
   await toDetailed(page);
   await button(page, "Focus mode").click();
   const bar = page.getByRole("navigation", { name: "Focus mode" });
-  await bar.getByText("TL;DR").waitFor();
-  await page.keyboard.press("ArrowRight");
-  await bar.getByText("Why this task").waitFor();
-  await page.locator("#toc a", { hasText: "What matters" }).click();
   await bar.getByText("What matters · Business logic").waitFor();
+  await page.keyboard.press("ArrowRight");
+  await bar.getByText("What matters · Decision").waitFor();
+  await page.locator("#toc a", { hasText: "Why this task" }).click();
+  await bar.getByText("Why this task").waitFor();
   assert.equal(await page.locator("main > details.sec:visible").count(), 1);
   await page.goBack();
-  await bar.getByText("Why this task").waitFor();
-  await button(page, "Story").click();
+  await bar.getByText("What matters · Decision").waitFor();
+  await to(page, "story");
   await bar.waitFor({ state: "hidden" });
   await step(page, "The case").waitFor();
   await toDetailed(page);
@@ -354,6 +367,7 @@ test("focus mode follows the contents and ends with the view", async () => {
 
 test("print shows everything, light, and leaves the page as it was", async () => {
   const page = await open();
+  await to(page, "lesson");
   await page.locator(".step:visible svg").waitFor();
   await page.evaluate(() => {
     window.print = () => {
@@ -413,6 +427,7 @@ test("print shows everything, light, and leaves the page as it was", async () =>
   await paper(false);
   assert.equal(await page.locator("#why .card").isVisible(), false);
 
+  await page.setViewportSize({ width: 1280, height: 720 });
   await button(page, "Focus mode").click();
   await paper(true);
   assert.ok(
@@ -435,6 +450,7 @@ test("an older guide says what it does not have", async () => {
   fs.writeFileSync(file, older);
   const page = await lab.page(await lab.start(file));
   await page.getByText("Not in this older guide: Story, Technical").waitFor();
+  await page.getByText("What it does").waitFor();
   await toDetailed(page);
   await page.getByText("Not in this older guide: Reviewer comments").waitFor();
 });
@@ -443,9 +459,12 @@ test("a guide opened from disk works, and says what it does not save", async () 
   file = lab.guide("guide-api-1.html");
   lab.tool("refresh.py", file);
   const page = await lab.page(pathToFileURL(file).href);
+  await page
+    .getByText("To keep marks, notes and questions, open it from the list of guides")
+    .waitFor();
+  await to(page, "lesson");
   await page.locator(".step:visible svg").waitFor();
-  await page.getByText("saved only when you open this guide from the list").waitFor();
-  assert.equal(await page.locator(".markread:visible").count(), 0);
+  assert.equal(await page.getByRole("button", { name: /^Mark as read/ }).count(), 0);
   await ask(page, page.locator(".step:visible li").first(), "From disk");
   await toDetailed(page);
   await page.locator("#matters .d2h-wrapper").first().waitFor();

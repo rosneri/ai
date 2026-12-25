@@ -4,7 +4,7 @@ Only when the user asks for a code review, suggestions or bugs, on a new guide o
 an existing guide, run start.py first. When it says `NOTHING CHANGED`, run it again with `--again`: it
 gives you the draft of the guide as it is.
 
-Read the draft before the code: What matters, impact, risks, comments and Not read say where to look.
+Read the draft before the code: What matters, impact, risks, comments and What is missing say where to look.
 Then confirm every suggestion in the code. The guide is context, not proof.
 
 - A suggestion is a concrete change, test or follow-up that ties to an item, a comment or a gap.

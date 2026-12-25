@@ -32,12 +32,10 @@ python3 refresh.py PATH
 - Copies all guides once, before the first change, and prints where.
 - `--dry-run` lists files only.
 
-Skips a file that is not a filled guide (`<main>` with `<details>`).
-Exit code 1 means at least one guide failed. Tell the user which and why.
+Skips a file in a folder that is not a filled guide (`<main>` with `<details>`). A named file that is none fails.
+Exit code 1 means at least one guide failed, or there was none. Tell the user which and why.
 
 A refresh keeps the guide's date, so it does not move up in the list.
-
-To go back: `python3 versions.py list PATH`, then `python3 versions.py restore PATH NUMBER`.
 
 ## Guides that an old refresh damaged
 

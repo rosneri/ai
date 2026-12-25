@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import base64
 import hashlib
+import html
 import re
 import shutil
 from pathlib import Path
@@ -11,7 +12,9 @@ from guides import SKILL, tool_version
 
 DESIGN = SKILL / "design"
 # In the order they run. The first one runs before the page is drawn.
-SCRIPTS = ("theme", "core", "saved", "order", "views", "marks", "code", "diagrams", "questions", "reading")
+SCRIPTS = (
+    "theme", "core", "saved", "order", "peek", "open", "views", "marks", "first", "code", "diagrams", "questions", "keys", "reading"
+)  # fmt: skip
 VENDOR = SKILL / "vendor"
 # Next to a guide opened from disk. The list serves them from LIBRARY_URL.
 LIBRARY_FOLDER = ".prg-lib"
@@ -36,7 +39,7 @@ def swap(pattern: str, new: str, text: str) -> str:
 
 def template() -> str:
     """The design as one page without a review: the shell with its styles and scripts in it."""
-    sheets = [*sorted(VENDOR.glob("*.css")), DESIGN / "style.css"]
+    sheets = [*sorted(VENDOR.glob("*.css")), DESIGN / "colors.css", DESIGN / "style.css"]
     styles = "".join(f"<style>\n{sheet.read_text(encoding='utf-8')}</style>\n" for sheet in sheets)
     first, *rest = (
         f"<script>\n{(DESIGN / f'{name}.js').read_text(encoding='utf-8')}</script>\n" for name in SCRIPTS
@@ -45,6 +48,31 @@ def template() -> str:
     text = text.replace('data-prg-version=""', f'data-prg-version="{tool_version()}"', 1)
     text = text.replace("  </head>", first + styles + "  </head>", 1)
     return text.replace("  </body>", "".join(rest) + "  </body>", 1)
+
+
+def list_page() -> str:
+    """The page of the list."""
+    return plain_page(DESIGN / "list.html", ("core", "list"))
+
+
+def problem_page(title: str, text: str, back: str) -> str:
+    """What the list shows in place of a page that it cannot show."""
+    page = plain_page(DESIGN / "problem.html")
+    for name, value in {"TITLE": title, "TEXT": text, "BACK": back}.items():
+        page = page.replace(name, html.escape(value))
+    return page
+
+
+def plain_page(shell: Path, scripts: tuple[str, ...] = ()) -> str:
+    """A page of the list, in the colors and the theme of a guide."""
+
+    def read(name: str) -> str:
+        return (DESIGN / name).read_text(encoding="utf-8")
+
+    head = f"<script>\n{read('theme.js')}</script>\n<style>\n{read('colors.css')}{read('list.css')}</style>\n"
+    rest = "".join(f"<script>\n{read(f'{name}.js')}</script>\n" for name in scripts)
+    text = shell.read_text(encoding="utf-8")
+    return text.replace("  </head>", head + "  </head>", 1).replace("  </body>", rest + "  </body>", 1)
 
 
 def design(text: str) -> str:

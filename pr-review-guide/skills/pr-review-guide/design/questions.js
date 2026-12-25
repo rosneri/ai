@@ -10,9 +10,19 @@
   const ITEM = ".card:has(h4), tr[id], .step";
 
   const isOpen = (question) => !question.closed;
+  // A question on the last screen.
+  prg.questionRow = (question) => {
+    const go = button("Go to", () => goTo(question));
+    go.ariaLabel = `Go to: ${question.question.slice(0, 80)}`;
+    const about = make("small", { textContent: ` ${where(question)} ` });
+    return make("li", {}, question.question, about, go);
+  };
   // Text that was typed and not added or saved yet. It survives Escape and a reload.
   let draft = draftKeeper.take()[0] || null;
   let editing = editKeeper.take()[0] || null;
+  // Another tab can have added it in the meantime.
+  const added = (one) => one.question === draft.text.trim() && one.excerpt === draft.excerpt;
+  if (draft?.text && saved.questions().some(added)) draft = null;
   draftKeeper.set(draft);
   editKeeper.set(editing);
 
@@ -67,7 +77,9 @@
       if (holding.length === 1) return { node: holding[0], sure: true };
       if (items.length) return { node: items[0], sure: false };
     } else if (part && find(excerpt, part)) return { node: part, sure: true };
-    const holding = all(`${ITEM}, details.sec, h1`, main).filter((item) => find(excerpt, item));
+    const holding = all(`${ITEM}, details.sec, #start, h1`, main).filter((item) =>
+      find(excerpt, item),
+    );
     const smallest = holding.filter(
       (item) => !holding.some((other) => item !== other && item.contains(other)),
     );
@@ -106,10 +118,10 @@
   }
 
   function reference(range, inside) {
-    const part = inside.closest(".walk, details.sec");
     const item = inside.closest(ITEM);
-    const viewName = prg.view()[0].toUpperCase() + prg.view().slice(1);
-    const section = part?.matches("details.sec") ? titleOf(part) : part ? viewName : "Guide";
+    const part = prg.homeOf(item || inside);
+    const viewName = part?.id ? part.id[0].toUpperCase() + part.id.slice(1) : "Guide";
+    const section = part?.matches("details.sec, #start") ? titleOf(part) : viewName;
     const ref = {
       section,
       sectionId: part?.id || "",
@@ -137,6 +149,16 @@
     }
     return ref;
   }
+
+  // A question about a whole item, without a selection.
+  prg.askAbout = (item) => {
+    const heading = item.querySelector("h2, h4") || item.cells?.[0] || item;
+    const range = document.createRange();
+    range.selectNodeContents(heading);
+    const ref = reference(range, heading);
+    const at = item.querySelector(".marks").getBoundingClientRect();
+    start({ section: ref.section, excerpt: titleOf(item), ref, at });
+  };
 
   function selected() {
     const selection = getSelection();
@@ -213,6 +235,7 @@
   function write(place) {
     const { section, excerpt, ref } = place;
     tip.hidden = true;
+    if (!box.contains(document.activeElement)) from = document.activeElement;
     const text = make("textarea", { placeholder: "Your question", value: draft?.text || "" });
     text.ariaLabel = "Your question";
     text.oninput = () => {
@@ -260,9 +283,15 @@
     write({ ...draft, at: selected()?.at });
   }
 
+  let from = null; // The button that asked. The focus goes back to it.
+  function closeBox() {
+    box.hidden = true;
+    if (from?.isConnected && from !== document.body) from.focus({ preventScroll: true });
+    from = null;
+  }
   function done() {
     keepDraft(null);
-    box.hidden = true;
+    closeBox();
   }
 
   onEscape(() => {
@@ -273,7 +302,7 @@
   });
   onEscape(() => {
     if (box.hidden) return false;
-    box.hidden = true;
+    closeBox();
     if (draft) say("Your text is kept. Press Alt+Q to go on with it.", { seen: true });
     return true;
   });
@@ -281,7 +310,7 @@
   // The questions so far.
   function goTo(question) {
     const { node } = placeOf(question);
-    prg.go(node, { block: "center", flash: true });
+    prg.go(node, { block: "center", flash: true, focus: true });
     const range = find(question.excerpt, node);
     if (!range) return;
     for (let up = range.startContainer.parentElement; up && up !== node; up = up.parentElement) {
@@ -389,7 +418,8 @@
         : [
             make("p", {
               className: "note",
-              textContent: "Select text in the guide, then Ask more or Alt+Q.",
+              textContent:
+                "Select text in the guide, then Ask more or Alt+Q. Or press Ask on an item.",
             }),
           ]),
       closed.length
@@ -436,7 +466,11 @@
     const place = selected();
     if (place) start(place);
     else if (draft) resume();
-    else say("Select some text in the guide first, then press Alt+Q.", { seen: true });
+    else {
+      const item = event.target.closest?.(ITEM);
+      if (item && main.contains(item)) prg.askAbout(item);
+      else say("Select some text in the guide first, or press Ask on an item.", { seen: true });
+    }
   });
 
   document.addEventListener("prg-saved", show);

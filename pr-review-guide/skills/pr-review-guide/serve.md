@@ -16,12 +16,15 @@ view is its URL with `?format=md`. That view keeps the lesson, Mermaid
 diagrams, tables, and snippets. Links to other guides in that view also
 use `?format=md`. If the catalog is down, start it first.
 
+Each row shows the pull request, its size, its highest risk, the commit, and how far the reader is. "Unknown" stands
+where an older guide does not say it. A hidden guide comes back when a second run changes what it says.
+
 The catalog lists guides from `~/pr-review-guides/` and
 `~/Developer/tickets/*/reviews/`, newest first. Reviews that belong to the
 same ticket are listed under that one item. Older copies of the same
 review sit under that review, newest first, collapsed until opened. When one PR has
 several guides, also in different folders, the newest is marked as the current one.
-Search matches title, ticket, file name, and the guide header. A new HTML
+Search matches words in any order in the title, ticket, repository, number, file name and guide header. A new HTML
 file in those folders appears without a restart.
 
 A guide from any other folder is added when it is named as `PATH`. Only that guide is
@@ -38,7 +41,7 @@ The page has copy buttons for two prompts. The user replaces `WHAT` before pasti
 - Prints the URL on stdout.
 - Reuses a catalog that is already running, on any port. Replaces it only when it
   comes from an earlier version of this tool. Never stops another program.
-- Adds a script and an All reviews link to the page. The file on disk stays unchanged.
+- Adds a script and an All guides link to the page. The file on disk stays unchanged.
 - Rewrites links to other local guides to `/g/<id>`, and keeps the fragment. A sibling file name such as `guide-empanda-backend-3318.html#suggestions` then opens that guide.
 - Reloads an open guide when that file changes. If the reader is typing, the page asks
   first. The catalog list updates when a review is added or changed.
@@ -46,8 +49,7 @@ The page has copy buttons for two prompts. The user replaces `WHAT` before pasti
   An open tab does not. `--minutes` overrides that for a new catalog.
 - When it stops, open guides stay readable, keep typed text, and show the command
   that starts the catalog again.
-- Serves only localhost.
-- Saves what the reader marks as read, their questions and their place in `.prg-reader/` next to the guide, one
+- Saves what the reader marks as read, the risks they closed, their questions, their note and their place in `.prg-reader/` next to the guide, one
   file for each PR. It survives a refresh, a rerun, a rebuild, a new file name, a restart and another
   browser. Never edit or delete those files. A mark ends when the code or the words of its item change.
 - A click on a link into the code compares the line with the user's copy at that moment. When it is the same, also
@@ -67,6 +69,6 @@ Stop it earlier only if the user asks.
 
 ## Questions
 
-The reader selects text and presses "Ask more" or Alt+Q. "Copy questions" gives you them with the item, the file and
+The reader selects text and presses "Ask more" or Alt+Q, or presses Ask on an item. "Copy questions" gives you them with the item, the file and
 lines, and the page's address. A question stays with its item, and is open until the reader closes it. There is
 nothing for you to fill in.

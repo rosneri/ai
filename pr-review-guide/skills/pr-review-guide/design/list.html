@@ -1,0 +1,33 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Review guides</title>
+  </head>
+  <body>
+    <main>
+      <header class="row">
+        <h1>Review guides</h1>
+        <button type="button" id="copynew">Copy new review prompt</button>
+        <button type="button" id="theme">Light mode</button>
+      </header>
+      <form class="row" role="search">
+        <label class="sr-only" for="q"
+          >Search by title, ticket, repository, number or file name</label
+        >
+        <input
+          id="q"
+          type="search"
+          placeholder="Search by title, ticket, repository or number"
+          autocomplete="off"
+          aria-keyshortcuts="/"
+        />
+        <span id="count" role="status"></span>
+        <button type="button" id="showhidden" aria-pressed="false" hidden></button>
+      </form>
+      <div id="list"></div>
+      <p class="note" id="version"></p>
+    </main>
+  </body>
+</html>

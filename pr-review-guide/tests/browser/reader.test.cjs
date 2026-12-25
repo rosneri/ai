@@ -29,10 +29,11 @@ async function open(name = "first") {
   return page;
 }
 const button = (page, name) => page.getByRole("button", { name, exact: true });
-const mark = (page, item) => page.locator(`${item} .markread`).first();
+const mark = (page, item) => page.locator(`${item} .markread[aria-pressed]`).first();
 const isRead = async (page, item) =>
   (await mark(page, item).getAttribute("aria-pressed")) === "true";
-const toDetailed = (page) => button(page, "Detailed").click();
+const to = (page, view) => page.locator(`#views a[data-view=${view}]`).click();
+const toDetailed = (page) => to(page, "detailed");
 const FILE = "#f-src-card-repository-ts";
 const SPEC = "#f-src-card-repository-spec-ts";
 
@@ -54,7 +55,7 @@ test("a mark stays in another browser, after a restart and under another file na
   assert.equal(await page.locator("#news").isVisible(), false, "a first guide has no news");
   await mark(page, FILE).click();
   assert.ok(await isRead(page, FILE));
-  assert.equal(await isRead(page, "#files > summary"), false);
+  assert.equal(await isRead(page, "#files > .marks"), false);
   await onDisk((saved) => Object.keys(saved.read).length === 1);
   await lab.stop();
   await page.close();
@@ -76,10 +77,10 @@ test("a mark stays in another browser, after a restart and under another file na
 test("a section's button marks all of it", async () => {
   const page = await open();
   await toDetailed(page);
-  await mark(page, "#files").click();
+  await mark(page, "#files > .marks").click();
   assert.ok((await isRead(page, FILE)) && (await isRead(page, SPEC)));
   assert.equal(await page.locator("#files").evaluate((section) => section.open), true);
-  await page.locator("#toc a.isread", { hasText: "attention" }).waitFor();
+  await page.locator("#toc a.isread", { hasText: "reading order" }).waitFor();
 });
 
 test("a new version shows what is new until it is marked as read", async () => {
@@ -88,15 +89,18 @@ test("a new version shows what is new until it is marked as read", async () => {
   for (const item of [FILE, SPEC]) await mark(page, item).click();
   await onDisk((saved) => Object.keys(saved.read).length === 2);
   show("second"); // The open page follows.
-  await page.locator("#news").waitFor();
-  await page.getByText("Since you last read: 5 items").waitFor();
+  await page.getByRole("link", { name: "What is new (6)" }).click();
+  await page.getByText("Since you last read: 5 changed, 1 settled").waitFor();
   assert.equal(await isRead(page, FILE), false, "its code changed");
   assert.ok(await isRead(page, SPEC), "its code is the same");
+  assert.equal(await page.locator("#news li:visible").count(), 3, "the most important first");
+  await page.locator("#news summary", { hasText: "more" }).click();
   await page.locator("#news li", { hasText: "Settled" }).getByText("Transfers read").waitFor();
   await page.locator("#news a", { hasText: "src/card.repository.ts" }).click();
   await page.waitForFunction((hash) => location.hash === hash, FILE);
   await mark(page, FILE).click();
-  await page.getByText("Since you last read: 4 items").waitFor();
+  await page.getByText("Since you last read: 4 changed, 1 settled").waitFor({ state: "attached" });
+  await to(page, "start");
   await page.locator("#news").getByText("1 commit since the version before").click();
   await page.locator("#news").getByText("limit the wait").waitFor();
   await button(page, "Mark all as read").click();
@@ -109,12 +113,15 @@ test("a new version shows what is new until it is marked as read", async () => {
   assert.ok(await isRead(page, SPEC));
 });
 
-test("the place comes back in another tab, and after an update with the text half typed", async () => {
+test("the first screen goes on where the reader stopped, and an update keeps half a text", async () => {
   const page = await open();
   await toDetailed(page);
   await page.locator("#toc a", { hasText: "What matters" }).click();
   await onDisk((saved) => saved.place === "#matters");
   const other = await lab.page(page.url().split("#")[0]);
+  await other
+    .getByRole("link", { name: "Continue where you stopped: Detailed, What matters" })
+    .click();
   await other.waitForFunction(() => location.hash === "#matters");
   assert.ok(await other.locator("#matters summary").first().isVisible());
   await other.close();
@@ -130,6 +137,7 @@ test("the place comes back in another tab, and after an update with the text hal
 
 test("a question is open until it is closed", async () => {
   const page = await open();
+  await to(page, "lesson");
   await page.locator(".step:visible li").first().selectText();
   await page.keyboard.press("Alt+q");
   await page.getByPlaceholder("Your question").fill("Why?");
@@ -173,11 +181,12 @@ test("a row of the table is also on its box in the diagram", async () => {
   await page.locator("#impact svg").first().waitFor();
   await page.getByRole("button", { name: "Links for CardRepository.reissue" }).click();
   const popover = page.locator(".popover");
-  await popover.getByText("A transfer runs during the reissue.").waitFor();
-  assert.equal(await popover.locator("a").count(), 2);
+  await popover.getByRole("link", { name: "Why, and what could go wrong" }).waitFor();
+  assert.equal(await popover.locator("a").count(), 3);
 });
 
 async function ask(page, text, question) {
+  await to(page, "lesson");
   await page.locator(text).first().selectText();
   await page.keyboard.press("Alt+q");
   await page.getByPlaceholder("Your question").fill(question);
@@ -243,7 +252,7 @@ test("the last part of the guide is saved as the place", async () => {
   const page = await open();
   await toDetailed(page);
   await page.locator("#toc a").last().click();
-  await onDisk((saved) => saved.place === "#notread");
+  await onDisk((saved) => saved.place === "#modules");
   // Moved without the wheel or a key, as with the scroll bar.
   await page.evaluate(() => document.querySelector("#matters").scrollIntoView());
   await onDisk((saved) => saved.place === "#matters");
