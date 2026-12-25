@@ -22,7 +22,8 @@ class ToolCase(unittest.TestCase):
         before = dict(os.environ)
         self.addCleanup(lambda: (os.environ.clear(), os.environ.update(before)))
         os.environ["HOME"] = str(self.home)
-        os.environ.pop("XDG_STATE_HOME", None)
+        for name in ("XDG_STATE_HOME", "XDG_CONFIG_HOME"):
+            os.environ.pop(name, None)
 
     def run_tool(self, name: str, *args: object) -> subprocess.CompletedProcess[str]:
         return subprocess.run(

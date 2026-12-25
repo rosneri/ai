@@ -61,13 +61,13 @@ class Lab {
 
   // Runs one of the tools with this lab's home folder.
   tool(name, ...args) {
-    const env = { ...process.env, HOME: this.home, XDG_STATE_HOME: "" };
+    const env = { ...process.env, HOME: this.home, XDG_STATE_HOME: "", XDG_CONFIG_HOME: "" };
     return execFileSync("python3", [path.join(SKILL, name), ...args], { env, encoding: "utf8" });
   }
 
   // Resolves to the printed address.
   async start(...args) {
-    const env = { ...process.env, HOME: this.home, XDG_STATE_HOME: "" };
+    const env = { ...process.env, HOME: this.home, XDG_STATE_HOME: "", XDG_CONFIG_HOME: "" };
     this.list = spawn("python3", ["-u", SERVE, ...args, "--port", String(this.port)], { env });
     this.list.stderr.resume();
     const [line] = await new Promise((resolve) =>

@@ -1,4 +1,6 @@
+import os
 import re
+import subprocess
 import time
 import unittest
 
@@ -565,8 +567,13 @@ class Hostile(PullCase):
 
     def test_odd_files(self) -> None:
         self.commit("many", {f"app/[slug]/{number}.json": "{}\n" for number in range(45)})
-        (self.repo / "caf\udce9.txt").write_text("x\n")
-        self.git("add", "-A")
+        try:
+            (self.repo / "caf\udce9.txt").write_text("x\n")
+        except OSError:  # macOS holds only names that are text. Git can still name such a file.
+            blob = self.git("rev-parse", "HEAD:app/[slug]/0.json")
+            subprocess.run([b"git", b"-C", os.fsencode(self.repo), b"update-index", b"--add", b"--cacheinfo", b"100644," + blob.encode() + b",caf\xe9.txt"], check=True)
+        else:
+            self.git("add", "-A")
         self.git("update-index", "--add", "--cacheinfo", f"160000,{self.git('rev-parse', 'HEAD')},lib")
         self.git("commit", "-qm", "odd")
         self.push()

@@ -129,6 +129,11 @@ window.prg = (() => {
     if (closers.some((close) => close())) event.preventDefault();
   });
 
+  // Tells when a part gets another size. A moment later, because what reacts can change sizes too,
+  // and Safari calls that an error.
+  const onResize = (react) =>
+    new ResizeObserver((entries) => requestAnimationFrame(() => react(entries)));
+
   // Puts a box under its anchor, or above it when there is no room below.
   function putNear(box, anchor) {
     const gap = 6;
@@ -227,6 +232,7 @@ window.prg = (() => {
     keepMode,
     say,
     onEscape,
+    onResize,
     putNear,
     library,
     copy,

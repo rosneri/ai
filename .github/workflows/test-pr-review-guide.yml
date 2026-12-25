@@ -35,7 +35,8 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: [ubuntu-latest, macos-latest]
+        # Newer Ubuntu images have no Python 3.9.
+        os: [ubuntu-24.04, macos-latest]
         # 3.9 is what macOS brings along.
         python: ["3.9", "3.14"]
     steps:
