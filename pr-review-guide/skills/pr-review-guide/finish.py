@@ -89,8 +89,11 @@ def page_of(facts: dict, review: Review, remembered: str, problems: list[str], d
     return made[0]
 
 
-def finish(facts: dict, text: str) -> tuple[Path, list[str], str]:
-    """Write the guide. Returns where it is, what is not complete, and what became of its diagrams."""
+def finish(facts: dict, text: str, same_age: bool = False) -> tuple[Path, list[str], str]:
+    """Write the guide. Returns where it is, what is not complete, and what became of its diagrams.
+
+    same_age keeps its place in the list, for a guide in which nothing is new.
+    """
     text = hide_secrets(text)[0]
     review, code = built(facts, text)
     problems = list(dict.fromkeys(review.problems))
@@ -111,6 +114,7 @@ def finish(facts: dict, text: str) -> tuple[Path, list[str], str]:
         "files": facts["files"],
         "size": first.counted(facts),
         "shape": facts["shape"],
+        "proofs": facts.get("proofs", []),
         "parts": facts["parts"],
         "history": [*history, {"when": now, "head": facts["head"], "commits": len(facts["since"])}],
         "items": {
@@ -157,7 +161,7 @@ def finish(facts: dict, text: str) -> tuple[Path, list[str], str]:
         if known.get("run") != facts["run"] and not only_the_day(before, page):
             announce(first_copy([path]))
             keep(path)
-    write_whole(path, page)
+    write_whole(path, page, same_age)
     place_libraries(path.parent)
     return path, problems, drawn
 
@@ -167,7 +171,7 @@ def only_the_day(before: str, after: str) -> bool:
 
     def bare(page: str) -> str:
         page = page.replace(record.block_in(page), "")
-        return re.sub(r"Last checked [\d-]+", "", page)
+        return " ".join(re.sub(r"Last checked [\d-]+", "", page).split())
 
     return bare(before) == bare(after)
 

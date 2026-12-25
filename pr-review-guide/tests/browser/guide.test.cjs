@@ -285,8 +285,7 @@ test("a typed question is not lost and each step can be undone", async () => {
       window.copied = text;
     };
   });
-  await button(page, "Copy questions").click();
-  await button(page, "Copy all again").click();
+  await button(page, "Copy all for Claude").click();
   assert.match(
     await page.evaluate(() => window.copied),
     /Question: Half a thought\n {2}Page: http/,

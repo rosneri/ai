@@ -97,7 +97,8 @@ the reading time and the commit.
 - `<p>`: what it does and for whom, in one or two sentences, 60 words at most. No list of files. When the PR also does
   something that matters and that its title does not say, that comes first. Whether it is merged stands above it already.
 - `<p data-item="matters-lock">`: the main risk in one sentence, as what goes wrong for whom, in words that the
-  first `<p>` explained. When it is a `guess`, say "probably" or "can". It is the item with
+  first `<p>` explained. When it is a `guess`, say "probably" or "can". The script puts the item's mark behind it. When the
+  sentence says more than the item's lines show, give the `<p>` `data-how="guess"`. It is the item with
   the highest risk. When no item is above low: `<p data-item="none">The largest doubt that is left, and why it is small.</p>`, with a link when a low
   item explains it
 - `<p data-file="src/a.ts">`: the file to open first, and in a few words why.

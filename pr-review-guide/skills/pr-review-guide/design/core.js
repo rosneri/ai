@@ -145,6 +145,13 @@ window.prg = (() => {
   // plain code and the text of the diagrams.
   const library = (name) =>
     new Promise((resolve, reject) => {
+      // A copy to send holds them as data.
+      const held = document.querySelector(`script[data-library="${name}"]`);
+      if (held) {
+        document.head.append(make("script", { textContent: JSON.parse(held.textContent) }));
+        resolve();
+        return;
+      }
       const script = make("script", { onload: resolve, onerror: reject });
       script.src = document.documentElement.dataset.prgLib + name;
       document.head.append(script);
@@ -186,7 +193,9 @@ window.prg = (() => {
     else if (node.id === "start") return "First screen";
     else if (node.id === "end") return "What is open";
     const copyOfName = named.cloneNode(true);
-    all(".chip, .who, .filesize, .marks, .nth", copyOfName).forEach((extra) => extra.remove());
+    all(".chip, .how, .who, .filesize, .marks, .nth", copyOfName).forEach((extra) =>
+      extra.remove(),
+    );
     return plain(copyOfName.textContent).slice(0, 160);
   }
 
@@ -200,6 +209,10 @@ window.prg = (() => {
       .replace(/[^\p{L}\p{N}]+/gu, "-")
       .replace(/^-|-$/g, "")
       .slice(0, 60);
+
+  // A copy to send is for reading: it has no marks, questions or notes.
+  const isCopy = "copy" in main.dataset;
+  if (isCopy) document.getElementById("askopen").remove();
 
   const isDark = () => document.documentElement.dataset.theme !== "light";
 
@@ -222,6 +235,7 @@ window.prg = (() => {
     header,
     slug,
     isDark,
+    isCopy,
     page: location.pathname,
   };
 })();

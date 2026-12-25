@@ -15,6 +15,7 @@ from typing import Callable, Iterable
 from urllib.parse import quote
 
 import first
+import proofs
 import tree
 from first import lines_of, minutes, some
 from shape import NEEDS
@@ -85,6 +86,9 @@ def digest(text: str) -> str:
 
 def squeeze(text: str) -> str:
     return re.sub(r"\s+", " ", text).strip()
+
+
+GUESSED = re.compile(r"\b(?:probably|likely|perhaps|possibly|presumably|maybe|might|may|could|seems?|appears?)\b", re.I)
 
 
 class Code:
@@ -534,19 +538,21 @@ class Builder:
                     one.attrs["data-how"] = "guess"
             tree.change(row, self.dress)
             go = Node("span", {"class": "acts"})
-            for number, place in enumerate(places):
-                go.add(self.link(place, "Open file" if not number else place.path.rsplit("/", 1)[-1], "btn"))
+            for place in places:
+                name = f"{place.path.rsplit('/', 1)[-1]}{f':{place.first}' if place.first else ''}"
+                go.add(self.link(place, name if len(places) > 1 else "Open file", "btn"))
             if places:
                 go.add(*self.review_button(places[0].path))
             else:
                 self.problem("no place in the code (data-at)")
+            cells[0].add(Node("br"), sure)
             attrs = {name: row.get(name) for name in ("data-node", "data-label", "data-settled") if row.get(name)}
             line = Node(
                 "tr",
                 {**attrs, "data-risk": risk},
                 cells[0],
                 cells[1],
-                Node("td", {}, chip(risk, RISKS[risk]), Node("br"), sure),
+                Node("td", {}, chip(risk, RISKS[risk])),
                 *cells[2:],
                 Node("td", {}, go),
             )
@@ -843,6 +849,8 @@ class Builder:
             path = begin.get("data-file")
             place = Node("a", {"href": f"#{self.file_ids[self.owner[path]] if self.owner[path] in self.file_ids else file_ids([self.owner[path]])[self.owner[path]]}"}, path)
             rows.append(("Start with", [place, ". ", *begin.children]))
+        if self.facts.get("proofs"):
+            rows.append(("Recorded proof", proofs.row(self.facts["proofs"], lambda path: self.code.address(Place(path)))))
         parts = [node for node in made.values() if "part" in node.classes()]
         if parts:
             links = Node("ol", {"class": "parts"})
@@ -890,8 +898,14 @@ class Builder:
         level = node.get("data-risk")
         if order.index(level) > worst:
             self.problem(f"the main risk is {level}, and an item has a higher risk")
-        own = node.nodes("td")[2] if node.tag == "tr" else node  # A cell before it can have marks of its own.
-        sure = next((copy.deepcopy(one) for one in own.walk() if "how" in one.classes()), None)
+        row = node.tag == "tr"
+        marks = [one for one in (node.nodes("td")[0] if row else node).walk() if "how" in one.classes()]
+        sure = copy.deepcopy(marks[-1 if row else 0]) if marks else None  # The row's own mark is the last in its first cell.
+        if said.get("data-how") not in ("", *HOW):
+            self.problem(f"data-how is one of {', '.join(HOW)}, not {said.get('data-how')!r}")
+        # The sentence can say more than the lines show. Its own words tell.
+        if sure and "seen" in sure.classes() and (said.get("data-how") == "guess" or GUESSED.search(said.text())):
+            sure = self.how("guess", said)
         out = [chip(level, RISKS[level]), " ", *said.children, " ", Node("a", {"href": f"#{about}"}, "Why")]
         return [*out, " ", sure] if sure else out
 

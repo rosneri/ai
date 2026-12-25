@@ -8,8 +8,9 @@ description: >
   says "review guide", "walk me through this PR", "what should I look at in this PR", "explain
   this PR", "help me review", or hands over a PR to review. A second run on the same PR covers
   only what changed in it. Can add a code review as a Suggestions section when asked, refresh
-  older guides after an update, and show all guides in a local list. When the user points at the
-  list, read `http://127.0.0.1:8765/?format=md`.
+  older guides after an update, show all guides in a local list, and make a copy of a guide that can
+  be sent to a colleague. When the user points at the
+  list, read its address with `?format=md`, normally `http://127.0.0.1:8765/?format=md`.
 user_invocable: true
 arguments:
   - name: ref
@@ -66,12 +67,14 @@ moved, which tests got weaker, and the path of a **draft**. Then:
 - `UPDATE`: the draft holds the guide. Follow [update.md](update.md) instead of steps 2 and 3. Also for a correction.
 - `NOTHING CHANGED`: the guide is already up to date. Go to step 5. To correct it or to add to it, run start.py with `--again`.
 - `cannot be read`: tell the user the reason it gives. Nothing was written. Do not work around it.
+- `OLD GUIDE of the same pull request`: it is in a folder that the list does not show any more. Ask the user whether to go on with that one
+  (`--guide`) before you write a second one.
 - `could be it`: an old guide that does not say which PR it is about. It is left alone. Mention it.
 - `UNFINISHED DRAFT`: from a run that did not end. When it is your own from this conversation and the PR did not
   change since, copy its text into the new draft and go on. Drafts are deleted after 14 days.
 
 Use `--scratch` only when the user says "from scratch", "redo" or "rebuild", and `--full` when they want all parts for a tiny PR. A new guide goes to
-`~/pr-review-guides/`, or where the user says (`--folder`), never into a repository that you only review. Give the same `--folder` on every later run.
+`~/pr-review-guides/` or the user's own folder ([README](../../README.md)), or where the user says (`--folder`), never into a repository that you only review. Give the same `--folder` on every later run.
 When the user names a guide file: `--guide FILE`, and as REF its pull request, which stands in `data-repo` and `data-pr` of its `<main>`.
 
 ## 2. Read
@@ -85,6 +88,8 @@ when a read-only tool can open it. Then the change, **with the code around it**.
   function around it and what that function uses. Then read up to 10 callers and 10 tests, chosen by what you flag.
 - Find the entry points, what moved between layers, changes to schemas and contracts, and decisions
   that the code embeds: a new dependency, a new pattern, something chosen over an obvious alternative.
+- start.py names recorded proofs of this PR (`proof`). The first screen links to them. A proof in the user's copy has a `summary.md`: read it,
+  never run it. What it shows is worth a line where it answers a risk.
 - Look hardest where a mistake is costly or cannot be undone: money, permissions, data deletion,
   migrations, external calls, concurrency, public contracts.
 - For each flagged function, column, endpoint, event or setting, follow the effect outward. Direct:
@@ -143,6 +148,9 @@ guide does not cover. Not the whole guide. If the guide is not complete, say tha
 
 ## More
 
+- All the user's guides: `python3 serve.py` without a guide, in the background. It prints the address of the list.
+- A copy to send to somebody: `python3 share.py GUIDE [--to FILE]`. It makes one file without the user's questions, notes, marks and paths.
+  When it answers `NOT MADE`, the code is not public, or that is not known: tell the user what it says, and add `--yes` only after they agree.
 - Code review into the guide: [suggestions.md](suggestions.md).
 - Older guides after an update of this tool, and damaged guides: [refresh.md](refresh.md).
 - Going back to an earlier version of a guide: `python3 versions.py list GUIDE`, then

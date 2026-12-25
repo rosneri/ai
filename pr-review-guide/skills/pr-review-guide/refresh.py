@@ -13,8 +13,8 @@ and an empty Technical path when that walk is missing.
 Usage:
   python3 refresh.py [--dry-run] [PATH ...]
 
-PATH is a guide .html file or a directory of them. With no PATH, refresh
-~/Developer/tickets/*/reviews/*.html and ~/pr-review-guides/*.html.
+PATH is a guide .html file or a directory of them. With no PATH, refresh the
+guides in the usual folders (README.md).
 
 Every guide that changes is saved first. versions.py lists the saved versions
 and goes back to one. A guide that cannot be refreshed safely is left as it is

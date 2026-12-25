@@ -243,7 +243,7 @@ class PullCase(ToolCase):
 
     def answer(self, pull: bool = True) -> None:
         at = "repos/acme/api"
-        answers: dict = {f"{at}/pulls": [self.pull] if pull else []}
+        answers: dict = {at: self.pull["base"]["repo"], f"{at}/pulls": [self.pull] if pull else []}
         if pull:
             answers.update({
                 f"{at}/pulls/7": self.pull,

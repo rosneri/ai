@@ -6,6 +6,7 @@ import os
 import re
 import tempfile
 from pathlib import Path
+from typing import Iterable
 
 SKILL = Path(__file__).resolve().parent
 
@@ -28,15 +29,68 @@ def state_dir() -> Path:
     return folder
 
 
-def default_roots() -> list[Path]:
-    """The folders that hold guides without being asked for by name."""
-    home = Path.home()
-    roots = [home / "pr-review-guides"]
+USUAL = ("~/pr-review-guides", "~/Developer/tickets/*/reviews")
+
+
+def folders_file() -> Path:
+    base = os.environ.get("XDG_CONFIG_HOME", "")
+    return (Path(base) if base.startswith("/") else Path.home() / ".config") / "pr-review-guide" / "folders.txt"
+
+
+def usual_places() -> list[str]:
+    """Where guides are, one for each line of the user's own file. A * stands for the name of a ticket."""
     try:
-        roots.extend(sorted((home / "Developer" / "tickets").glob("*/reviews")))
-    except OSError:
-        pass
-    return [root for root in roots if root.is_dir()]
+        text = folders_file().read_text(encoding="utf-8-sig")
+        lines = [re.sub(r"\s#\s.*", "", line).strip().strip("\"'") for line in text.splitlines()]
+    except (OSError, UnicodeDecodeError):
+        lines = []
+    own = [line.rstrip("/") for line in lines if line.startswith(("/", "~/"))]
+    return own or list(USUAL)
+
+
+def new_guides_folder() -> Path:
+    """Where a new guide goes: the first place that is one folder."""
+    return Path(next((place for place in usual_places() if "*" not in place), USUAL[0])).expanduser()
+
+
+def left_behind() -> list[Path]:
+    """The usual folders with guides that the list does not show, because the user named others."""
+    return [root for root in default_roots(USUAL) if root not in default_roots() and html_files(root)]
+
+
+def default_roots(places: Iterable[str] = ()) -> list[Path]:
+    """The folders that hold guides without being asked for by name."""
+    roots: dict[Path, None] = {}
+    named = list(places or usual_places())
+    if not any("*" not in place for place in named):
+        named.append(USUAL[0])  # New guides go there: see new_guides_folder.
+    for place in named:
+        path = Path(place).expanduser()
+        fixed = next((folder for folder in path.parents if "*" not in str(folder)), path)
+        try:
+            found = sorted(fixed.glob(str(path.relative_to(fixed)))) if "*" in place else [path]
+        except (OSError, ValueError, NotImplementedError):
+            continue
+        roots.update(dict.fromkeys(root for root in found if root.is_dir()))
+    return list(roots)
+
+
+def ticket_of(guide: Path) -> str:
+    """The name of the ticket whose folder holds a guide. Empty when it is in no such folder."""
+    for place in usual_places():
+        before, star, after = str(Path(place).expanduser()).partition("*")
+        if not star:
+            continue
+        folder, _slash, start = before.rpartition("/")
+        for real in dict.fromkeys((folder, os.path.realpath(folder or "/").rstrip("/"))):  # It can be a symbolic link.
+            pattern = re.escape(f"{real}/{start}") + "([^/]*)" + "[^/]*".join(map(re.escape, after.split("*")))
+            found = re.fullmatch(pattern, str(guide.parent))
+            if found:
+                return found.group(1)
+    parts = guide.parts  # A guide from another folder that is built the same way.
+    if guide.parent.name == "reviews" and "tickets" in parts[:-2]:
+        return parts[parts.index("tickets") + 1]
+    return ""
 
 
 def html_files(folder: Path) -> list[Path]:
@@ -47,8 +101,13 @@ def html_files(folder: Path) -> list[Path]:
         return []
 
 
+def is_copy(html: str) -> bool:
+    """Whether this is a copy to send (share.py). It is nobody's guide: no run changes it."""
+    return re.search(r'<main\b[^>]* data-copy="', html) is not None
+
+
 def looks_like_guide(html: str) -> bool:
-    return "<main" in html and ("Review guide" in html or 'id="tldr"' in html or "<details" in html)
+    return "<main" in html and not is_copy(html) and ("Review guide" in html or 'id="tldr"' in html or "<details" in html)
 
 
 def review_in(page: str) -> str:

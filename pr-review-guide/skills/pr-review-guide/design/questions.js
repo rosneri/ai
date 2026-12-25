@@ -2,6 +2,7 @@
 // A question belongs to an item. It finds its item again after a rerun or a rebuild.
 (() => {
   const prg = window.prg;
+  if (prg.isCopy) return;
   const { main, all, make, button, say, copy, plain, titleOf, onEscape, putNear, saved } = prg;
   const draftKeeper = prg.keeper(`prg-ask-draft:${prg.page}`);
   const editKeeper = prg.keeper(`prg-ask-edit:${prg.page}`);
@@ -117,6 +118,19 @@
     return { lines: [Math.min(...known), Math.max(...known)], removed: !now.length };
   }
 
+  // The guide's own marks, and links that only name their place. Other links are words of a sentence.
+  const extras = (node) =>
+    all(".how, .chip, .marks, a[data-at]", node).filter((one) => {
+      const [file] = (one.dataset.at || "").split(":");
+      const text = plain(one.textContent);
+      return !one.dataset.at || text.startsWith(file) || text.startsWith(file.split("/").at(-1));
+    });
+  // The code that a part names: the link that says so, before one inside a sentence.
+  const placeIn = (node) =>
+    (node.matches("tr") && node.querySelector(".acts a[data-at]")) || // The row's own place.
+    extras(node).find((one) => one.dataset.at) ||
+    node.querySelector("a[data-at]");
+
   function reference(range, inside) {
     const item = inside.closest(ITEM);
     const part = prg.homeOf(item || inside);
@@ -128,7 +142,12 @@
       item: item ? titleOf(item) : "",
       anchor: item?.id || part?.id || "",
     };
+    // Which commit the lines are of. After a rerun the same numbers can be other lines.
+    if (main.dataset.head) ref.commit = main.dataset.head;
     const code = inside.closest(".snipwrap")?.querySelector("code[data-file]");
+    const near = !code && inside.closest("li, p, dd, td");
+    const place = near && placeIn(near);
+    if (place) ref.place = [place.dataset.at, place.dataset.side || ""];
     if (code) {
       ref.file = code.dataset.file;
       const { lines, removed } = linesOf(range);
@@ -157,18 +176,41 @@
     range.selectNodeContents(heading);
     const ref = reference(range, heading);
     const at = item.querySelector(".marks").getBoundingClientRect();
+    ref.whole = true;
     start({ section: ref.section, excerpt: titleOf(item), ref, at });
   };
+
+  // What a selection says without them, for a reader who has no guide.
+  function wordsIn(range, inside, excerpt) {
+    let words = excerpt;
+    for (const extra of extras(inside.closest(ITEM) || inside)) {
+      const more = extra.nextSibling?.textContent.trim() || "";
+      const inSentence = extra.matches("a") && /^[\w(]/.test(more);
+      if (range.intersectsNode(extra) && !inSentence)
+        words = plain(words.replace(plain(extra.textContent), " "));
+    }
+    return words;
+  }
 
   function selected() {
     const selection = getSelection();
     if (!selection.rangeCount || selection.isCollapsed) return null;
     const excerpt = plain(selection.toString());
-    const range = selection.getRangeAt(0);
+    const range = selection.getRangeAt(0).cloneRange();
+    if (!range.endOffset) {
+      // Three clicks select up to the start of the next part. The question is about this one.
+      const walker = document.createTreeWalker(main, NodeFilter.SHOW_TEXT);
+      walker.currentNode = range.endContainer;
+      while (walker.previousNode() && !walker.currentNode.data.trim());
+      if (range.comparePoint(walker.currentNode, 0) >= 0 && walker.currentNode.data)
+        range.setEnd(walker.currentNode, walker.currentNode.length);
+    }
     const holder = range.commonAncestorContainer;
     const inside = holder.nodeType === Node.TEXT_NODE ? holder.parentElement : holder;
     if (excerpt.length < 3 || !main.contains(inside)) return null;
     const ref = reference(range, inside);
+    const words = wordsIn(range, inside, excerpt);
+    if (words && words !== excerpt) ref.words = words;
     return { section: ref.section, excerpt, ref, at: [...range.getClientRects()].at(-1) };
   }
 
@@ -200,7 +242,169 @@
     return `## Questions on ${document.title}\n\n${list.map(one).join("\n")}`;
   }
 
+  // For a comment on the pull request. Its author does not have the guide, so the text stands alone:
+  // the lines in the pull request, the words it is about, and the question.
+  const { repo = "", pr = "", head = "" } = main.dataset;
+  const inPull =
+    /^\d+$/.test(pr) && !repo.startsWith("local/") && `https://github.com/${repo}/pull/${pr}`;
+  const record = document.getElementById("prg-record");
+  const known = record ? JSON.parse(record.textContent) : {};
+  // The lines of each file that the pull request page shows. A link to another line would lead nowhere.
+  const shownThere = new Map(known.files?.map((file) => [file.path, file.shown]));
+  const isThere = (file, lines) =>
+    !shownThere.get(file) ||
+    lines.every((line) => shownThere.get(file).some(([from, to]) => from <= line && line <= to));
+  const changed = new Set(
+    record
+      ? known.files?.map((file) => file.path)
+      : all('code[data-lang="diff"][data-file]', main).map((code) => code.dataset.file),
+  );
+  // GitHub names a file in a pull request by the hash of its path. Ready before the first click,
+  // because a browser lets a page copy only right after one.
+  const anchors = new Map();
+  if (inPull && crypto.subtle) {
+    for (const file of changed) {
+      crypto.subtle.digest("SHA-256", new TextEncoder().encode(file)).then((sum) => {
+        const hex = [...new Uint8Array(sum)].map((byte) => byte.toString(16).padStart(2, "0"));
+        anchors.set(file, `${inPull}/files#diff-${hex.join("")}`);
+      });
+    }
+  }
+
+  const linesAt = (at, side) => {
+    const [, file, first, last] = at.match(/^(.+?)(?::(\d+)(?:-(\d+))?)?$/);
+    const lines = first ? [Number(first), Number(last || first)] : undefined;
+    return { file, lines, removed: side === "old" };
+  };
+
+  // The file and the lines a question is about, and their address. A question about an item means the
+  // first place that the item names.
+  function codeOf(question) {
+    const { ref = {}, section } = question;
+    const asked = ref.commit || (ref.code || "").match(/\/blob\/([0-9a-f]+)\//)?.[1];
+    const commit = asked || head;
+    let { file = "", lines, removed = false } = ref;
+    let link = "";
+    let stale = commit !== head;
+    if (!file && ref.place) ({ file, lines, removed } = linesAt(...ref.place));
+    if (!file) {
+      const { node, sure } = placeOf(question);
+      const place = sure && node.matches(ITEM) && placeIn(node);
+      if (!place) return { address: "", section };
+      ({ file, lines, removed } = linesAt(place.dataset.at, place.dataset.side));
+      link = place.href || "";
+      stale = false; // The item stands in this guide, with its place of now.
+    }
+    if (ref.file && !asked) lines = undefined; // From an old version: nobody knows of which commit.
+    const path = file.split("/").map(encodeURIComponent).join("/");
+    const rows = lines ? `#${[...new Set(lines)].map((line) => `L${line}`).join("-")}` : "";
+    const blob =
+      inPull && !removed ? `https://github.com/${repo}/blob/${commit}/${path}${rows}` : "";
+    // Asked about an earlier commit. There the lines are still the same.
+    if (stale && !removed) return { file, lines, address: blob || ref.code || "" };
+    if (stale) lines = undefined; // Nobody can tell where removed lines stand now.
+    const side = removed ? "L" : "R";
+    const ends = lines ? [...new Set(lines)].map((line) => side + line).join("-") : "";
+    if (lines && !removed && blob && !isThere(file, lines)) {
+      return { file, lines, address: blob };
+    }
+    const own = anchors.get(file);
+    return { file, lines, removed, address: own ? own + ends : link || ref.code || blob };
+  }
+
+  // A name with an @ in front would tell that person about the comment.
+  const quiet = (text) => text.replace(/(^|[^\w`])@(?=[\w-])/g, "$1@\u200b");
+  // Words of the page are not Markdown. Without this, <string> would vanish and __init__ be bold.
+  const literal = (text) =>
+    quiet(text)
+      .replace(/[\\`*[\]<>~|]|(?<![^\W_])_|_(?![^\W_])/g, "\\$&")
+      .replace(/&(?=#|\w+;)/g, "&amp;");
+  // A path in the user's copy means nothing to anybody else, and it can hold a name.
+  const folder = known.folder?.length > 1 ? known.folder : "";
+  const [home] = folder.match(/^\/(?:Users|home)\/[^/]+/) || [];
+  const atHome = (text) => {
+    if (folder) text = text.replaceAll(`${folder}/`, "").replaceAll(folder, "the repository");
+    return home ? text.replaceAll(home, "~") : text;
+  };
+  function inCode(text) {
+    const longest = Math.max(0, ...(text.match(/`+/g) || []).map((run) => run.length));
+    const fence = "`".repeat(longest + 1);
+    const space = /^`|`$/.test(text) ? " " : "";
+    return fence + space + text + space + fence;
+  }
+  function comment(question) {
+    const { file, lines, removed, address } = codeOf(question);
+    const at = lines ? [...new Set(lines)] : [];
+    const place =
+      file &&
+      inCode(file) +
+        (at.length ? ` ${at.length > 1 ? "lines" : "line"} ${at.join(" to ")}` : "") +
+        (removed ? ", before this change" : "");
+    const { file: isCode, own, whole } = question.ref || {};
+    const words = atHome(question.ref?.words || question.excerpt);
+    const short = words.length > 300 ? `${words.slice(0, 300)}…` : words;
+    const name = short.replace(LEVEL, "").replace(/^\d+\.\s+/, "");
+    const excerpt = isCode ? inCode(short) : literal(short);
+    // The guide's own question can hold a name or a tag. What stands between ` is safe already.
+    const asked = own
+      ? question.question
+          .split(/(`+[^`]+`+)/)
+          .map((part, at) => (at % 2 ? part : literal(part)))
+          .join("")
+      : question.question;
+    return [
+      place && (address ? `[${place}](${address})` : place),
+      // The name of an item is the guide's, so it does not stand there as if somebody wrote it.
+      own || (whole && name === file) ? "" : whole ? `About: ${literal(name)}` : `> ${excerpt}`,
+      atHome(asked),
+    ]
+      .filter(Boolean)
+      .join("\n\n");
+  }
+  const comments = (list) =>
+    list.length === 1
+      ? comment(list[0])
+      : list
+          .map((one, at) => `${at + 1}. ${comment(one).replace(/\n(?=.)/g, "\n   ")}`)
+          .join("\n\n");
+
+  // A question that the guide would ask can become the reader's own.
+  const wordsOf = (item) => {
+    const copyOfItem = item.cloneNode(true);
+    for (const extra of extras(copyOfItem)) {
+      const inSentence = extra.matches("a") && /^[\w(]/.test(extra.nextSibling?.textContent.trim());
+      if (inSentence) extra.replaceWith(inCode(plain(extra.textContent)));
+      else extra.remove();
+    }
+    all("code", copyOfItem).forEach((code) => code.replaceWith(inCode(code.textContent)));
+    return plain(copyOfItem.textContent);
+  };
+  prg.takeOver = (item) => {
+    const words = wordsOf(item);
+    const has = () => saved.questions().some((one) => one.ref?.own && one.question === words);
+    const take = button("Add to my questions", () => {
+      const part = prg.homeOf(item);
+      const ref = { ...reference(document.createRange(), item), own: true };
+      const place = placeIn(item)?.dataset;
+      if (place) {
+        const { file, lines, removed } = linesAt(place.at, place.side);
+        Object.assign(ref, { file, removed });
+        if (lines) ref.lines = lines;
+      }
+      const id = newId();
+      const excerpt = plain(item.textContent).slice(0, 3000);
+      saved.change({
+        do: "ask",
+        question: { id, section: titleOf(part), excerpt, question: words, ref },
+      });
+      say(`Question added. ${saved.questions().filter(isOpen).length} open.`, { seen: true });
+    });
+    take.ariaLabel = `Add to my questions: ${words.slice(0, 80)}`;
+    return has() ? make("small", { textContent: "In your questions" }) : take;
+  };
+
   // The box to write in.
+  const newId = () => `${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 8)}`;
   const tip = button("Ask more", () => start(offered), {
     className: "ask-ui",
     id: "askbtn",
@@ -246,8 +450,7 @@
         text.focus();
         return;
       }
-      const id = `${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 8)}`;
-      const added = { id, section, excerpt, question: text.value.trim(), ref };
+      const added = { id: newId(), section, excerpt, question: text.value.trim(), ref };
       done();
       getSelection().removeAllRanges();
       saved.change({ do: "ask", question: added });
@@ -321,11 +524,12 @@
     (range.startContainer.parentElement || node).scrollIntoView({ block: "center" });
   }
 
-  async function copyThese(these, on) {
-    if (!(await copy(markdown(these), on))) return;
+  // Copies questions for Claude, or for a comment on the pull request.
+  async function copyThese(these, on, toPull = false) {
+    if (!(await copy(toPull ? comments(these) : markdown(these), on))) return;
     const ids = these.map((question) => question.id);
     // The button shows "Copied" for a moment before the list is drawn again.
-    setTimeout(() => update(ids, { copied: true }), 1200);
+    setTimeout(() => update(ids, toPull ? { commented: true } : { copied: true }), 1200);
   }
 
   // The field to change a question. What is typed stays when the list is drawn again.
@@ -341,19 +545,22 @@
       const text = field.value.trim();
       const changed = text && text !== question.question;
       end();
-      if (changed) update([question.id], { question: text, copied: false });
+      if (changed) update([question.id], { question: text, copied: false, commented: false });
     };
     return [field, make("div", { className: "row" }, button("Save", save), button("Cancel", end))];
   }
 
   function controls(question) {
-    const link = question.ref?.code || question.ref?.editor;
+    const { address } = codeOf(question);
+    const link = address || question.ref?.code || question.ref?.editor;
+    const words = address.includes("/files#diff-") ? "Open in the PR" : "Open the code";
     return make(
       "div",
       { className: "row" },
       button("Go to", () => goTo(question)),
-      link ? make("a", { className: "btn", href: link, textContent: "Open the code" }) : null,
-      button("Copy", (event) => copyThese([question], event.currentTarget)),
+      link ? make("a", { className: "btn", href: link, textContent: words }) : null,
+      button("Copy for Claude", (event) => copyThese([question], event.currentTarget)),
+      button("Copy for the PR", (event) => copyThese([question], event.currentTarget, true)),
       button("Edit", () => {
         keepEdit({ id: question.id, text: question.question });
         list();
@@ -366,6 +573,12 @@
     );
   }
 
+  function copiedFor({ copied, commented }) {
+    const names = [copied && "for Claude", commented && "for the PR"].filter(Boolean);
+    if (!names.length) return null;
+    return make("div", { className: "copied-tag", textContent: `Copied ${names.join(" and ")}` });
+  }
+
   function item(question) {
     const { sure, gone } = placeOf(question);
     const unsure = gone
@@ -376,11 +589,11 @@
       { className: "item" },
       make("div", { className: "sec", textContent: where(question) }),
       sure ? null : make("div", { className: "unsure", textContent: unsure }),
-      make("blockquote", { textContent: question.excerpt }),
+      question.ref?.own ? null : make("blockquote", { textContent: question.excerpt }),
       ...(editing?.id === question.id
         ? editor(question)
         : [make("p", { className: "asked", textContent: question.question }), controls(question)]),
-      question.copied ? make("div", { className: "copied-tag", textContent: "Copied" }) : null,
+      copiedFor(question),
     );
   }
 
@@ -390,18 +603,21 @@
     const questions = saved.questions();
     const open = questions.filter(isOpen);
     const closed = questions.filter((question) => question.closed);
-    const left = open.filter((question) => !question.copied);
     const close = button("Close", () => {
       panel.hidden = true;
       toggle.focus();
     });
-    const copyNew = button("Copy questions", (event) => copyThese(left, event.currentTarget), {
-      title: "Copy the questions that are not copied yet",
-      disabled: !left.length,
-    });
-    const copyAll = button("Copy all again", (event) => copyThese(open, event.currentTarget), {
-      hidden: !open.some((question) => question.copied),
-    });
+    // Those that were not copied there yet. When all were, all of them again.
+    const copyAll = (name, kind) => {
+      const left = open.filter((question) => !question[kind]);
+      const these = left.length ? left : open;
+      const which = left.length && left.length < open.length ? `${left.length} new` : "all";
+      return button(
+        `Copy ${which} ${name}`,
+        (event) => copyThese(these, event.currentTarget, kind === "commented"),
+        { disabled: !open.length },
+      );
+    };
     panel.replaceChildren(
       make("b", { textContent: `Open questions (${open.length})` }),
       draft && box.hidden
@@ -430,7 +646,13 @@
             ...closed.map(item),
           )
         : "",
-      make("div", { className: "row foot" }, copyNew, copyAll, close),
+      make(
+        "div",
+        { className: "row foot" },
+        copyAll("for Claude", "copied"),
+        copyAll("for the PR", "commented"),
+        close,
+      ),
     );
     if (typing?.matches("textarea")) {
       const field = panel.querySelector("textarea");

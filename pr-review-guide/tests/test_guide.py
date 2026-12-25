@@ -233,6 +233,13 @@ class Unfinished(PullCase):
         self.assertIn("Seen in the code", screen)
         self.assertNotIn("Inferred", screen)
 
+    def test_a_main_risk_that_says_more_than_its_lines(self) -> None:
+        self.start()
+        self.finish(filled().replace("A payout can reach the closed card.", "A payout can probably reach the closed card."))
+        screen = self.page().partition('id="start"')[2].partition("Start with")[0]
+        self.assertIn("Inferred", screen)
+        self.assertNotIn("Seen in the code", screen)
+
     def test_corrected(self) -> None:
         self.gaps(("<li>The timeout.</li>", "<li>…</li>"))
         self.finish(filled())
