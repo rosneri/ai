@@ -1,0 +1,77 @@
+name: Test PR Review Guide
+
+on:
+  pull_request:
+    branches: [main]
+    paths:
+      - "pr-review-guide/**"
+      - ".ci/scripts/check-version.sh"
+      - ".github/workflows/test-pr-review-guide.yml"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+jobs:
+  version:
+    name: Version Goes Up
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          fetch-depth: 0
+
+      - name: Check the version and the list of changes
+        env:
+          BASE_REF: ${{ github.event.pull_request.base.ref }}
+        run: .ci/scripts/check-version.sh pr-review-guide "origin/$BASE_REF"
+
+  tools:
+    name: Tools (${{ matrix.os }}, Python ${{ matrix.python }})
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, macos-latest]
+        # 3.9 is what macOS brings along.
+        python: ["3.9", "3.14"]
+    steps:
+      - uses: actions/checkout@v6
+
+      - uses: actions/setup-python@v6
+        with:
+          python-version: ${{ matrix.python }}
+
+      - name: Test refresh, saved versions, reruns and the list
+        run: python3 -m unittest
+        working-directory: pr-review-guide/tests
+
+  pages:
+    name: Pages (${{ matrix.os }}, ${{ matrix.browser }})
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, macos-latest]
+        browser: [chromium, firefox, webkit]
+    steps:
+      - uses: actions/checkout@v6
+
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 24
+
+      - name: Install the browser
+        run: |
+          npm ci
+          npx playwright install --with-deps ${{ matrix.browser }}
+        working-directory: pr-review-guide/tests/browser
+
+      - name: Test the guide and the list in the browser
+        env:
+          BROWSER: ${{ matrix.browser }}
+        run: npm test
+        working-directory: pr-review-guide/tests/browser

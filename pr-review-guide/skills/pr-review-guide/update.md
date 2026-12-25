@@ -18,20 +18,38 @@ A filled guide has `<main>` with `<details>` and a recorded SHA in
 
 If none exists, this is a first run. Guide the whole current diff.
 
-## Compare SHAs
+## Find what changed
 
-1. Record the current head SHA.
-2. Read the SHA from the existing guide.
-3. If the SHAs are equal, or `git diff <old-sha>...<new-sha>` is empty:
-   this is **no PR diff**.
-4. If the SHAs differ and that diff is not empty: this is an **incremental diff**.
+1. Record the current head SHA. Read the SHA from the existing guide. If the page
+   holds a short SHA, resolve it with `git rev-parse`.
+2. Fetch the target branch and the PR head: `git fetch origin <base> pull/<n>/head`.
+3. Ask what changed in the PR itself:
+
+```
+python3 changes.py --repo <local copy> --base origin/<base> --old <guide SHA> --new <head SHA>
+```
+
+Run it from this skill's folder. Never use `git diff <old-sha>...<new-sha>` instead:
+after a merge from the target branch, that diff holds other people's work.
+
+- `same`: this is **no PR diff**. The head can differ, for example after a merge or a rebase.
+- `changed`: this is an **incremental diff**. Each file comes with a state and the
+  command that shows its change.
+- `cannot tell`: stop. See "Cannot tell" below.
 
 Uncommitted working-tree changes count as a new diff when the user asked to
 guide the local branch, not only the pushed PR head. Say so in the header.
 
+## Cannot tell
+
+The old commit is gone, the PR is already merged, or git cannot compare. Do not
+guess from another diff, and do not change the guide. Tell the user the reason
+that `changes.py` printed, and offer a rebuild from scratch. Rebuild only after a yes.
+
 ## No PR diff
 
 Do not reread the PR. Do not rewrite Lesson, Story, Technical, or Detailed content.
+If the head SHA moved, write the new SHA, after `python3 versions.py keep <guide path>`.
 
 If the template chrome changed (`data-prg-chrome` on `<html>` differs from
 `refresh.py`, or chrome is missing): run [refresh.md](refresh.md) on that file.
@@ -45,10 +63,22 @@ those paths. Add Technical steps only when the user asks.
 
 ## Incremental diff
 
-Read only `git diff <old-sha>...<new-sha>` (and the files that diff touches).
-Do not reread the whole PR.
+Save the version before the change, once per run:
 
-Update only what that diff changes:
+```
+python3 versions.py keep <guide path>
+```
+
+Read the changes with the commands that `changes.py` printed, and the files they
+touch. Do not reread the whole PR. What each state means for the guide:
+
+- `new` and `changed`: read the command's diff. For `changed`, it can show the PR's
+  whole change to that file. Compare it with what the guide says.
+- `gone`: the PR no longer touches this file. Remove what the guide says about it.
+- `resolved`: only a conflict with the target branch was fixed. Check that the
+  guide's line numbers and claims about this file still hold.
+
+Update only what those changes touch:
 
 - header SHA, size block, file lists
 - What matters, impact, risks, diagrams, and Human steps whose facts moved
@@ -61,10 +91,14 @@ Keep Suggestions unless the user asked to refresh that code review.
 Then restamp chrome with [refresh.md](refresh.md) if the template changed.
 Write the new SHA. Say which commits the additive pass covered.
 
-If the old SHA is missing from git (force-push, rebase), stop and say so.
-Do not silently rebuild. Rebuild only if the user asks from scratch.
-
 ## Scratch
 
 A scratch run ignores the existing content and writes a new guide from the
-full current diff, including Lesson, Story, and Technical.
+full current diff, including Lesson, Story, and Technical. If the new guide goes
+to the path of the old one, run `python3 versions.py keep <guide path>` first.
+
+## Go back
+
+`python3 versions.py list <guide path>` shows the saved versions.
+`python3 versions.py restore <guide path> <number>` goes back to one. The guide
+from before that is saved too.

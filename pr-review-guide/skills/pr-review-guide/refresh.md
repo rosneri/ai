@@ -24,6 +24,14 @@ python3 refresh.py PATH
   stays hidden until the guide has Technical steps.
 - Removes diffs and snippets from the impact table **Go to** cells. Open file and
   Review stay.
-- Writes `file.html.bak` unless `--no-backup`. `--dry-run` lists files only.
+- Keeps every code block exactly. A guide where that is not certain is left as it is
+  and reported as `fail`. The other guides are still refreshed.
+- Saves the version before the refresh next to the guide: `file.html.bak`, then
+  `file.html.2.bak`, and so on. No saved version is ever replaced.
+- Copies all guides once, before the first change, and prints where.
+- `--dry-run` lists files only.
 
-Skip a file that is not a filled guide (`<main>` with `<details>`).
+Skips a file that is not a filled guide (`<main>` with `<details>`).
+Exit code 1 means at least one guide failed. Tell the user which and why.
+
+To go back: `python3 versions.py list PATH`, then `python3 versions.py restore PATH NUMBER`.

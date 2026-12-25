@@ -12,8 +12,8 @@ description: >
   Suggestions section when the user asks. A second run is additive: it covers only the
   new diff unless the user asks to redo from scratch. If the PR has no new commits, it
   only restamps the template. After writing the HTML, open it from the local
-  review catalog; that server stops after 30 minutes. When the user points at
-  the catalog, read `http://127.0.0.1:8765/?format=md`.
+  review catalog; that server stops after 30 minutes without use. When the user points
+  at the catalog, read `http://127.0.0.1:8765/?format=md`.
 user_invocable: true
 arguments:
   - name: ref
@@ -77,7 +77,7 @@ guide. Rebuild from scratch only when the user asks.
 - Record the head SHA; the guide is a snapshot of it and says so. Prefer the full SHA.
 - **Existing guide.** After you resolve the target, look for a filled guide
   ([update.md](update.md)). If one exists and the user did not ask for scratch:
-  same SHA or empty incremental diff → template refresh only, then stop.
+  no change in the PR itself → template refresh only, then stop.
   New commits → continue, but read and write only for that incremental diff.
 - Very large diff (over ~100 files or ~5k lines): say so, work from `--stat` plus the
   highest-signal files (Step 3), and state what was not read. Never pretend full coverage.
@@ -228,7 +228,7 @@ generated files into a repo you are only reviewing.
 - **Preview server.** After the HTML is written, start [serve.md](serve.md):
   `python3 serve.py PATH`. One catalog on port 8765 lists every local review,
   newest first, with search and copy prompts. It reuses a running catalog,
-  hot-reloads the open guide, and stops after 30 minutes. Reply with the printed URL.
+  hot-reloads the open guide, and stops after 30 minutes without use. Reply with the printed URL.
   If the user points at the catalog, start it when it is down and read
   `http://127.0.0.1:8765/?format=md`. Open a guide with `?format=md` to read
   the lesson, diagrams, tables, and snippets. Use the local paths in that markdown.
