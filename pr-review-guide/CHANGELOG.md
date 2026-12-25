@@ -1,5 +1,55 @@
 # Changes
 
+## 0.5.0
+
+The controls of a guide work, and nothing is cut or blank on paper. Refresh your guides to get this
+in guides that you open straight from disk. The list shows it in every guide.
+
+- Back and Next stay on the screen in every window size, and the whole step scrolls with the page.
+- Lesson, Story, Technical and Detailed are one row of buttons.
+- The browser's Back and Forward go through the steps and sections, and a reload stays where you were.
+- The size bar shows its parts. A box in a diagram opens its links.
+- Copy on a diff can be clicked, and gives the code after the change, without the old lines.
+- "Go to" on a question opens the right view. A question stays with its item after a rerun or a
+  rebuild. When the place is not certain it says "Check the place". Your older questions stay.
+- Escape keeps a half-typed question, Edit has Cancel, and all questions can be copied again.
+- Focus mode follows the contents, the links and the browser's Back, and ends when you change the view.
+- Print draws every diagram, in light colors, with all steps, whole tables and whole lines of code.
+  Afterwards the page is as it was.
+- A guide says which parts it does not have because it was made by an earlier version.
+- `template.html` now holds only the content to fill in, a sixth of what Claude had to read before.
+
+## 0.4.0
+
+- **A pull request gets no control through its guide.** Page code from a pull request is shown as text
+  and never runs. The page loads nothing from the internet and sends nothing out. This holds for every
+  guide you open from the list, and for new and refreshed guides opened from disk.
+- **Guides work without internet.** The libraries for diagrams and diffs come with the tool. For guides
+  opened from disk they are in a `.prg-lib` folder next to the guide.
+- **File links open only in your own workspace,** never in one that came with the pull request, and only
+  files in your copy of the guide's repository.
+- **Likely passwords and keys are replaced by a "hidden" mark,** and the guide says that the pull request
+  contains one.
+- **Orders to an AI in a pull request are reported,** not followed.
+- **Other websites cannot read your guides** from the list.
+- **Guides opened from the list always have the current design.** Their files do not change.
+
+This is tested with hostile pull requests in a real browser. No test proves it for every case.
+
+## 0.3.0
+
+- **A check for damaged guides.** Ask Claude to "check my review guides for damage", or run
+  `damage.py`. It compares the code in each guide with the pull request as it was then, and says
+  fine, damaged, or cannot tell. It also lists guides that may describe someone else's work.
+  Nothing is repaired until you say so.
+- **Two pull requests never share a guide.** Each guide records its repository, pull request and
+  commit. Pull requests with the same number in two repositories get their own files. An older
+  guide is matched when its header is clear. When it is not, Claude asks.
+- **The list shows repository, pull request and commit,** and marks the current guide when one pull
+  request has several.
+- **A refresh no longer moves a guide to the top of the list.**
+- **The guide and the list show the version of the tool.**
+
 ## 0.2.0
 
 What changes for you:
@@ -19,5 +69,5 @@ What changes for you:
 - **The list never stops another program.** If its port is taken, it uses the next free one.
 - **A guide that is updated while you type asks before it reloads.**
 
-If you refreshed guides with version 0.1.0, their code may already be damaged. A check for that
-follows. Until then, keep your `.bak` files.
+If you refreshed guides with version 0.1.0, their code may already be damaged. Version 0.3.0 has a
+check for that. Until then, keep your `.bak` files.

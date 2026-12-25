@@ -6,7 +6,7 @@ Every file mention in the guide is `<a class="file" href="EDITOR_BASE + ABS_PATH
 
 `EDITOR_BASE` depends on the editor. Pick it in this order: the user's request, `$EDITOR_URL_BASE`
 if set (the evolve overlay can set a default), then `$TERM_PROGRAM`, `$CURSOR_TRACE_ID` or
-`$VSCODE_*` hints; if still unknown, ask once.
+`$VSCODE_*` hints. If it is still unknown, do not ask: link to GitHub, and say so in the header.
 
 | Editor          | `EDITOR_BASE`            |
 | --------------- | ------------------------ |
@@ -23,8 +23,8 @@ in the page header.
 ## Absolute path
 
 Take it from the local checkout root: `git rev-parse --show-toplevel` in the current directory if
-it is that repo, otherwise ask the user for the path or check common locations (`~/Developer`,
-`~/code`, ticket worktrees) for a clone whose `origin` matches. If the checked-out branch is not
+it is that repo, otherwise a clone whose `origin` matches in common locations (`~/Developer`,
+`~/code`, ticket worktrees). Without one, link to GitHub. If the checked-out branch is not
 the PR head, say so (line numbers refer to the head SHA; never `gh pr checkout` over the user's
 tree).
 

@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """A made-up guide with every part filled, for the tests.
 
-python3 sample.py OUT [--title TITLE] writes one from the current template.
+python3 sample.py OUT [--title TITLE] writes one, before refresh.py adds the design.
 """
 from __future__ import annotations
 
@@ -114,6 +114,8 @@ def slots(title: str, diff: str, sha: str) -> dict[str, str]:
     file = f'<a class="file" href="{EDITOR}/card.repository.ts:1">src/card.repository.ts</a>'
     return {
         "TITLE": escape(title),
+        "REPO": "acme/api",
+        "PR_NUMBER": "3318",
         "PR_REF": '<a href="https://github.com/acme/api/pull/3318">#3318</a>',
         "LINK_MODE": "links open in Cursor",
         "BASE": "main",
@@ -185,5 +187,9 @@ if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("out", type=Path)
     parser.add_argument("--title", default="Reissue cards without dropping transfers")
+    parser.add_argument("--hostile", type=Path, help="text to put in the first step without escaping it")
     options = parser.parse_args()
-    options.out.write_text(guide(options.title), encoding="utf-8")
+    page = guide(options.title)
+    if options.hostile:
+        page = page.replace("A transfer must reach one card.", options.hostile.read_text(encoding="utf-8"), 1)
+    options.out.write_text(page, encoding="utf-8")

@@ -131,4 +131,7 @@ def main() -> int:
 
 
 if __name__ == "__main__":
-    raise SystemExit(main())
+    try:
+        raise SystemExit(main())
+    except OSError as err:
+        raise SystemExit(f"Nothing changed. {err.strerror}: {err.filename}") from None

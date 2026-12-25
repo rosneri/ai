@@ -70,6 +70,10 @@ jobs:
           npx playwright install --with-deps ${{ matrix.browser }}
         working-directory: pr-review-guide/tests/browser
 
+      - name: Compare the bundled libraries with the published ones
+        run: npm run vendor
+        working-directory: pr-review-guide/tests/browser
+
       - name: Test the guide and the list in the browser
         env:
           BROWSER: ${{ matrix.browser }}

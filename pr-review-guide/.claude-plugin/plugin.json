@@ -1,7 +1,7 @@
 {
   "name": "pr-review-guide",
   "description": "A reading guide for human PR reviewers. Surfaces and explains only what deserves attention — architecture, business logic, decisions, risks, critical paths — ranks which files to read closely and which to skim, and draws the PR as diagrams: user journey, architecture, DB and domain models, modules, API endpoints. Read-only; never posts comments.",
-  "version": "0.2.0",
+  "version": "0.5.0",
   "author": {
     "name": "rosneri"
   }

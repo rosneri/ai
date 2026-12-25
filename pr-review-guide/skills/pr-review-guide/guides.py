@@ -3,11 +3,11 @@ from __future__ import annotations
 
 import json
 import os
+import re
 import tempfile
 from pathlib import Path
 
 SKILL = Path(__file__).resolve().parent
-TEMPLATE = SKILL / "template.html"
 
 
 def tool_version() -> str:
@@ -51,21 +51,38 @@ def looks_like_guide(html: str) -> bool:
     return "<main" in html and ("Review guide" in html or 'id="tldr"' in html or "<details" in html)
 
 
+def review_in(page: str) -> str:
+    """The review: everything in <main>, the tag included. Empty when there is none.
+
+    It starts at the first <main> after the page's own title and ends at the last </main>. Any
+    other <main> tag is text from the pull request.
+    """
+    start = max(page.find("</title>"), 0)
+    match = re.compile(r"<main\b[^>]*>.*</main\s*>", re.S | re.I).search(page, start)
+    return match.group(0) if match else ""
+
+
 def read_whole(path: Path) -> str:
     """The text as it is on disk, line endings included."""
     with path.open(encoding="utf-8", newline="") as f:
         return f.read()
 
 
-def write_whole(path: Path, text: str) -> None:
-    """Write next to the file, then swap it in. A reader never sees half a file."""
+def write_whole(path: Path, text: str, same_age: bool = False) -> None:
+    """Write next to the file, then swap it in. A reader never sees half a file.
+
+    same_age keeps the file's date, so a new design does not move a guide up in the list.
+    """
     target = path.resolve()
-    mode = target.stat().st_mode & 0o777 if target.exists() else 0o600
+    before = target.stat() if target.exists() else None
+    mode = before.st_mode & 0o777 if before else 0o600
     fd, name = tempfile.mkstemp(dir=target.parent, prefix=f".{target.name}.")
     try:
         with os.fdopen(fd, "w", encoding="utf-8", newline="") as f:
             f.write(text)
         os.chmod(name, mode)
+        if before and same_age:
+            os.utime(name, ns=(before.st_atime_ns, before.st_mtime_ns))
         os.replace(name, target)
     except BaseException:
         Path(name).unlink(missing_ok=True)

@@ -20,5 +20,5 @@
     "no-var": "error",
     "prefer-const": "warn"
   },
-  "ignorePatterns": ["node_modules", "ci"]
+  "ignorePatterns": ["node_modules", "ci", "**/vendor/**"]
 }

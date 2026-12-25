@@ -57,7 +57,7 @@ test("a stopped list leaves the guide open and says how to start again", async (
   );
   await page.getByRole("button", { name: "Hide" }).click();
   await page.locator("[data-prg-home]").click();
-  assert.equal(page.url(), url);
+  assert.equal(page.url().split("#")[0], url);
   await page.getByText("The review list has stopped").waitFor();
   assert.equal(await page.locator("#askpop textarea").inputValue(), "Why a lock?");
 
