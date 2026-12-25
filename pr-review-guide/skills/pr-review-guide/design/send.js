@@ -7,7 +7,7 @@
 
   const address = `/__prg_copy?guide=${location.pathname.split("/").pop()}`;
   const warning = make("p", { role: "status" });
-  const get = make("a", { className: "btn primary", href: `${address}&file=yes` });
+  const get = make("a", { className: "btn primary", href: `${address}&file=yes`, download: "" });
   const box = make(
     "dialog",
     { id: "sendbox", ariaLabel: "A copy to send" },

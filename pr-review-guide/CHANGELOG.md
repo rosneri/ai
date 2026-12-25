@@ -1,5 +1,13 @@
 # Changes
 
+## 0.8.1
+
+What the first tests on a Mac, in Firefox and in Safari's engine found.
+
+- The list starts at once on a Mac. It asked the network for the computer's name first, which could take half a minute.
+- In Firefox, the keyboard goes on where it was after you add a question. The question box opened again.
+- In Safari, a guide no longer reports a layout error while diagrams and code appear.
+
 ## 0.8.0
 
 Other people can use the PR guide, and you can hand a guide on.

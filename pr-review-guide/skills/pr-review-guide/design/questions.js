@@ -457,7 +457,9 @@
       say(`Question added. ${saved.questions().filter(isOpen).length} open.`, { seen: true });
     };
     text.onkeydown = (event) => {
-      if (event.key === "Enter" && (event.metaKey || event.ctrlKey)) add();
+      if (event.key !== "Enter" || !(event.metaKey || event.ctrlKey)) return;
+      event.preventDefault(); // In Firefox the same key would press the button that gets the focus.
+      add();
     };
     box.replaceChildren(
       make("b", { textContent: `Ask more · ${where(place)}` }),

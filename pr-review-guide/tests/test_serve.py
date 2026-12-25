@@ -1,3 +1,4 @@
+import http.client
 import json
 import os
 import signal
@@ -249,7 +250,7 @@ class Serve(ListCase):
             time.sleep(0.5)
             try:
                 self.get(f"{url}__prg_now")
-            except OSError:
+            except (OSError, http.client.HTTPException):  # It can stop in the middle of an answer.
                 break
         self.assertEqual(self.ends(process), 0)
         self.assertIn("Start it again with: python3 ", process.stderr.read())

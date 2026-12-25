@@ -349,13 +349,14 @@ test("an item that is open on the last screen stays, and the focus never lands o
   const row = page.locator("#end .openlists > ul > li", { hasText: "A card row is locked" });
   await row.getByRole("link", { name: /A card row is locked/ }).click();
   const here = row.locator(ITEM);
-  await here.getByRole("button", { name: /^Mark as read/ }).click();
+  // With the keyboard: in Safari a click does not give a button the focus.
+  await here.getByRole("button", { name: /^Mark as read/ }).press("Enter");
   await saved((one) => one.read["matters-lock"]);
   await here.getByText("The repository locks the row.").waitFor();
   assert.match(await page.evaluate(() => document.activeElement.ariaLabel), /^Read: .*A card row/);
   await button(page, "Close").click();
   assert.equal(await page.locator(`#matters ${ITEM}`).count(), 1);
-  await row.getByRole("button", { name: /^Close this risk/ }).click();
+  await row.getByRole("button", { name: /^Close this risk/ }).press("Enter");
   await page.getByRole("heading", { name: "Open risks (2)" }).waitFor();
   assert.equal(await page.evaluate(() => document.activeElement.tagName), "A");
   await page

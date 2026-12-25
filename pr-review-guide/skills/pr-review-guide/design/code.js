@@ -1,6 +1,6 @@
 // Code: colors, copy buttons, and diffs that show one or two columns.
 (() => {
-  const { main, all, make, button, store, copy, library } = window.prg;
+  const { main, all, make, button, store, copy, library, onResize } = window.prg;
   const VIEW = "prg-diff";
   const HEADER = /^(diff --git|index |--- |\+\+\+ |new file|deleted file|similarity|rename )/;
   const toggleAll = document.getElementById("diffview");
@@ -64,7 +64,7 @@
   }
 
   // Code that is wider than its place can be scrolled with the keyboard too.
-  const watched = new ResizeObserver((entries) => {
+  const watched = onResize((entries) => {
     for (const { target } of entries) {
       if (target.scrollWidth > target.clientWidth + 1) target.tabIndex = 0;
       else target.removeAttribute("tabindex");

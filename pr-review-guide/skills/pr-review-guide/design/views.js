@@ -267,10 +267,14 @@
       askedAt = scrollY;
     };
     go();
-    watching = new ResizeObserver(go);
+    const mine = prg.onResize(() => watching === mine && go());
+    watching = mine;
     watching.observe(main);
   }
-  prg.release = () => watching?.disconnect();
+  prg.release = () => {
+    watching?.disconnect();
+    watching = null;
+  };
   for (const name of ["wheel", "touchstart", "pointerdown", "keydown"]) {
     const moved = (event) => {
       prg.release();

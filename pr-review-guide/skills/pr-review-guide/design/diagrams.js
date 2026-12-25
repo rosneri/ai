@@ -2,7 +2,7 @@
 // waits for the printer. A diagram that cannot be drawn shows its text.
 (() => {
   const prg = window.prg;
-  const { main, all, make, button, isDark, library, onEscape, putNear, say } = prg;
+  const { main, all, make, button, isDark, library, onEscape, onResize, putNear, say } = prg;
   const diagrams = all("pre.mermaid", main).map((host) => ({
     host,
     source: host.textContent,
@@ -355,7 +355,7 @@
       act.style.top = `${Math.max(2, at.top - frame.top + host.scrollTop - (fits ? 9 : 22))}px`;
     }
   }
-  const resized = new ResizeObserver((entries) => {
+  const resized = onResize((entries) => {
     for (const { target } of entries) {
       const diagram = diagrams.find((one) => one.host === target);
       // Boxes are found by their place, so a hidden diagram gets its buttons when it shows.

@@ -90,10 +90,10 @@ test("even a script that gets past the text check is stopped by the browser", as
 
 test("a normal guide needs nothing from outside and shows diagrams and diffs", async () => {
   const file = lab.guide("guide-api-1.html");
-  const served = await lab.page(await lab.start(file));
-  lab.tool("refresh.py", file);
-  const opened = await lab.page(pathToFileURL(file).href);
-  for (const page of [served, opened]) {
+  const url = await lab.start(file);
+  for (const address of [url, pathToFileURL(file).href]) {
+    if (address !== url) lab.tool("refresh.py", file);
+    const page = await lab.page(address);
     await page.locator("#views a[data-view=lesson]").click();
     await page.locator("#lesson-1 figure.viz svg").waitFor();
     await page.locator("#views a[data-view=detailed]").click();
