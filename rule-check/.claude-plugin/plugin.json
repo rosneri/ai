@@ -1,0 +1,8 @@
+{
+  "name": "rule-check",
+  "description": "Finds the rules that must always be true in a part of a system, runs the real code on every combination of chosen values, and shows each case that breaks a rule on a page from a fixed template. Use when the user says \"what can we check in X\", \"check that X\", \"rule check\", \"is this always true\", or \"do these two codes agree\".",
+  "version": "0.1.0",
+  "author": {
+    "name": "rosneri"
+  }
+}
