@@ -6,20 +6,20 @@
 - `first`, `second`: two answers. The page shows them as a table of answers.
 - `visual`: a picture for the smallest case (see below).
 
-| Method                | The question                                                       | Use it for                                   | From Rattle                       | The map on the page |
-| --------------------- | ------------------------------------------------------------------ | -------------------------------------------- | --------------------------------- | ------------------- |
-| Always true           | Does the answer always obey this rule?                             | One function or one table of rules           | `ensures` contracts               | grid                |
-| Always an answer      | Does each input get an answer, with no crash and no endless loop?  | Parsers, rule lookup, status maps            | `#[total]`, `#[never_panics]`     | grid                |
-| Two codes, one answer | Do two parts agree on the same fact?                               | Logic in two services or two screens         | Three zlib versions, one contract | table of answers    |
-| Short reference       | Does the code agree with a short, slow, clear version?             | Complex logic with a short written rule      | The 500-line zlib decoder         | table of answers    |
-| Allowed answers       | Is the answer in the set that we permit?                           | More than one answer is correct              | The ray tracer's set of results   | grid                |
-| There and back        | Do we get the same thing after two conversions?                    | Mappers, forms, money, time zones            | The zlib round trip               | `beforeAfter`       |
-| What it needs         | Does each caller give the function what it expects?                | A function that trusts its input             | `requires` contracts              | `callers`           |
-| Every path            | Can a sequence of actions reach a bad state?                       | Order status, payments, task lists           | Invariants on types and loops     | `states`            |
-| Order of effects      | Is the order of external actions safe if one fails, or runs twice? | Payments, messages, two systems              | `replace/durable`                 | `timeline`          |
-| Guard the guess       | If the AI gives any answer, can a wrong result get out?            | Each step where a model decides              | The compressor's guess            | `flow`              |
-| Old and new           | Which cases change their answer between two commits?               | A refactor or a rule change                  | A new version, same contract      | table of answers    |
-| On every view         | Does the component look right with each option?                    | Visual components ([screens.md](screens.md)) | None                              | grid and pictures   |
+| Method                | The question                                                       | Use it for                              | From Rattle                       | The map on the page |
+| --------------------- | ------------------------------------------------------------------ | --------------------------------------- | --------------------------------- | ------------------- |
+| Always true           | Does the answer always obey this rule?                             | One function or one table of rules      | `ensures` contracts               | grid                |
+| Always an answer      | Does each input get an answer, with no crash and no endless loop?  | Parsers, rule lookup, status maps       | `#[total]`, `#[never_panics]`     | grid                |
+| Two codes, one answer | Do two parts agree on the same fact?                               | Logic in two services or two screens    | Three zlib versions, one contract | table of answers    |
+| Short reference       | Does the code agree with a short, slow, clear version?             | Complex logic with a short written rule | The 500-line zlib decoder         | table of answers    |
+| Allowed answers       | Is the answer in the set that we permit?                           | More than one answer is correct         | The ray tracer's set of results   | grid                |
+| There and back        | Do we get the same thing after two conversions?                    | Mappers, forms, money, time zones       | The zlib round trip               | `beforeAfter`       |
+| What it needs         | Does each caller give the function what it expects?                | A function that trusts its input        | `requires` contracts              | `callers`           |
+| Every path            | Can a sequence of actions reach a bad state?                       | Order status, payments, task lists      | Invariants on types and loops     | `states`            |
+| Order of effects      | Is the order of external actions safe if one fails, or runs twice? | Payments, messages, two systems         | `replace/durable`                 | `timeline`          |
+| Guard the guess       | If the AI gives any answer, can a wrong result get out?            | Each step where a model decides         | The compressor's guess            | `flow`              |
+| Old and new           | Which cases change their answer between two commits?               | A refactor or a rule change             | A new version, same contract      | table of answers    |
+| On every view         | Does the component look right with each option?                    | Visual components ([ui.md](ui.md))      | None                              | grid and pictures   |
 
 The `method` text in `check.json` must be the name in this table. It selects the map.
 

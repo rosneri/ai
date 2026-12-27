@@ -1,4 +1,4 @@
-# View checks: a component in each of its options
+# UI checks: a component in each of its options
 
 Use this when the user says "check this component", "check how it looks", or asks for all its states.
 A rule with `look` in `check.json` renders each combination of values in headless Chromium.

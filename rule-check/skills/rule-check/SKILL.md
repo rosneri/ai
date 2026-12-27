@@ -28,9 +28,9 @@ The method comes from [Rattle](https://github.com/anthropics/rattle). The skill 
 - Do not fix the code that you check. Report. The user decides.
 - Do not put code or examples from a private repo in a public repo.
 
-## Views
+## UI components
 
-For a visual component ("check this component in all its options"), follow [screens.md](screens.md).
+For a visual component ("check this component in all its options"), follow [ui.md](ui.md).
 The steps below also apply.
 
 ## Two ways to start
