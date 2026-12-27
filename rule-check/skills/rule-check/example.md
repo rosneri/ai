@@ -102,4 +102,6 @@ export function run(v: any) {
 }
 ```
 
-Then run `node <skill>/scripts/run.mjs <check folder> --open`.
+Then run `node <skill>/scripts/run.mjs <check folder> --open`, or the same with `bun --no-install`.
+
+The same rule as a regular test is in [tests.md](tests.md).

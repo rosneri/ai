@@ -4,7 +4,10 @@ description: >
   Finds the rules that must always be true in a part of the system, runs the real code on every
   combination of a chosen set of values, and shows each case that breaks a rule on a page with a
   fixed template. Use when the user says "what can we check in X", "check that X", "check rule 2",
-  "rule check", "is this always true", "do these two codes agree", or "check this component in all its options". The skill reports. It does not fix.
+  "rule check", "is this always true", "do these two codes agree", or
+  "check this component in all its options".
+  Also writes the rules as regular tests in the project, run by Bun ("add rule tests", "rules as
+  tests", "no page"). The skill reports. It does not fix.
 user_invocable: true
 arguments:
   - name: target
@@ -19,13 +22,19 @@ arguments:
 Say what must be true, check it against the real code, and say what the check does not cover.
 The method comes from [Rattle](https://github.com/anthropics/rattle). The skill does not use Rattle.
 
+## Page or regular tests
+
+- **Page** is the default. The check runs outside the repo, and the result is a page.
+- **Regular tests:** use this when the user asks for tests, for the project's own suite, or for no page. Each rule is a normal test in the project, run by Bun. Follow [tests.md](tests.md). The hard rules below also apply.
+
 ## Hard rules
 
-- The repos that you check are read only. Read them with `git archive` and `git show` at a fixed commit. Do not check out, commit, install or write there.
+- For a page, the repos that you check are read only. Read them with `git archive` and `git show` at a fixed commit. Do not check out, commit, install or write there.
+- For regular tests, add only the test files, the helper, the runner, one command and the Bun version, and only when the user asked for them. Change nothing else in the repo.
 - Do not read production data or customer records. Use made-up values. If a check needs real data, stop and ask.
 - Do not send code, rules or data to an outside service. Do not upload a page: it has code lines.
-- The checked code must not reach a network, a database or an AI model. Use a stand-in and list it on the page.
-- Do not fix the code that you check. Report. The user decides.
+- The checked code must not reach a network, a database or an AI model. Use a stand-in and list it on the page or in the reply.
+- Do not fix the code that you check, in both modes. Report. The user decides.
 - Do not put code or examples from a private repo in a public repo.
 
 ## UI components
@@ -83,7 +92,8 @@ A new check needs only the rule, the values and the call to the real code.
 - `RULE_CHECK_ESBUILD` (variable): an esbuild package, if the skill does not find one.
 - `RULE_CHECK_EDITOR_URL` (variable): the start of a file link. Default `vscode://file`.
 
-The run needs Node 20 or later, git, esbuild, and Python 3 for SQL data. A view check also needs playwright with Chromium.
+The run needs Node 20 or later or Bun, git, esbuild, and Python 3 for SQL data. A view check also needs playwright with Chromium.
+With Bun: `bun --no-install <skill>/scripts/run.mjs <check folder>`. Without `--no-install`, Bun can download the newest esbuild when it finds none.
 
 ## A check must be able to fail
 
@@ -112,3 +122,4 @@ The same `run.json` gives the same page. To make an old page with a new template
 
 `node <plugin>/tests/screens.mjs` tests the view checks.
 `node <plugin>/tests/selftest.mjs` uses made-up code. It shows each verdict on a page and refuses mixed environments.
+`bun <plugin>/tests/rule-tests.mjs` tests the regular tests in `bun test` and in Vitest. The first two also run with Bun.
