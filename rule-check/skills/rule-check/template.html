@@ -5,7 +5,7 @@
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <meta
       http-equiv="Content-Security-Policy"
-      content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'"
+      content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; img-src data: file:"
     />
     <title>Rule check: {{TITLE}}</title>
     <script>
@@ -289,6 +289,29 @@
         padding: 0;
         color: inherit;
         font-size: 13px;
+      }
+      figure {
+        margin: 0 0 10px;
+      }
+      figcaption {
+        font-size: 12px;
+        margin-bottom: 4px;
+      }
+      .shot {
+        display: block;
+        max-width: 100%;
+        height: auto;
+        border: 1px solid var(--line);
+        background: #fff;
+      }
+      .shots {
+        display: grid;
+        grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
+        gap: 10px;
+        align-items: start;
+      }
+      .shots figure.bad .shot {
+        border: 2px solid #e5484d;
       }
       .strip {
         display: grid;
@@ -591,8 +614,95 @@
           return dl;
         }
 
+        /* A picture of a view. Only a data image or a file beside the page. */
+        function picture(src, alt) {
+          var ok = /^(data:image\/png;base64,|shots\/)[\w+\/=.-]*$/.test(src);
+          return ok ? el("img", { src: src, alt: alt, loading: "lazy", class: "shot" }) : null;
+        }
+
+        /* All views of a rule, with a filter. The first page of views shows first. */
+        function gallery(rule) {
+          var failedOnly = rule.broke > 0,
+            count = 60,
+            out = el("div", null);
+          function draw() {
+            var list = rule.gallery.filter(function (g) {
+              return !failedOnly || g.outcome === "2";
+            });
+            var say = { 0: "did not apply", 1: "✓ held", 2: "✗ broke" };
+            out.textContent = "";
+            add(out, [
+              el(
+                "div",
+                { class: "modes" },
+                [false, true].map(function (only) {
+                  return el(
+                    "button",
+                    {
+                      type: "button",
+                      "aria-pressed": String(only === failedOnly),
+                      onclick: function () {
+                        failedOnly = only;
+                        count = 60;
+                        draw();
+                      },
+                    },
+                    only ? "Only the views that broke it" : "All views",
+                  );
+                }),
+              ),
+              el(
+                "p",
+                { class: "meta" },
+                num(list.length) + " views. The page has " + rule.galleryHas + ".",
+              ),
+              el(
+                "div",
+                { class: "shots" },
+                list.slice(0, count).map(function (g) {
+                  var text = g.labels
+                    .map(function (l, i) {
+                      return rule.dimensions[i].label + ": " + l;
+                    })
+                    .join(" · ");
+                  return el(
+                    "figure",
+                    { class: g.outcome === "2" ? "bad" : null },
+                    picture(g.src, text),
+                    el("figcaption", null, say[g.outcome] + " · " + text),
+                  );
+                }),
+              ),
+              list.length > count
+                ? el(
+                    "button",
+                    {
+                      type: "button",
+                      onclick: function () {
+                        count += 60;
+                        draw();
+                      },
+                    },
+                    "Show more views",
+                  )
+                : null,
+            ]);
+          }
+          draw();
+          return [el("h3", null, rule.sentence), out];
+        }
+
         /* One visual for each kind of result. */
         var visuals = {
+          shots: function (v) {
+            return el(
+              "div",
+              { class: "cols" },
+              v.shots.map(function (s) {
+                return el("figure", null, el("figcaption", null, s.title), picture(s.src, s.title));
+              }),
+            );
+          },
           beforeAfter: function (v) {
             return el(
               "div",
@@ -994,7 +1104,9 @@
           var compare =
             ["Two codes, one answer", "Short reference", "Old and new"].indexOf(rule.method) >= 0;
           var gridded =
-            ["Always true", "Always an answer", "Allowed answers"].indexOf(rule.method) >= 0;
+            ["Always true", "Always an answer", "Allowed answers", "On every view"].indexOf(
+              rule.method,
+            ) >= 0;
           if (compare && rule.answers && rule.answers.length) return answersTable(rule);
           if (gridded && rule.grid && rule.cells) return grid(rule);
           var drawn = (rule.findings || []).filter(function (f) {
@@ -1440,6 +1552,17 @@
                 return r.tried ? [el("h3", null, r.sentence), map(r), strip(r)] : null;
               }),
             ),
+            rules.some(function (r) {
+              return r.gallery && r.gallery.length;
+            })
+              ? section(
+                  "views",
+                  "The views",
+                  rules.map(function (r) {
+                    return r.gallery && r.gallery.length ? gallery(r) : null;
+                  }),
+                )
+              : null,
             section("rules", "All the rules", [all, versions]),
             section("fail", "Can this check fail?", faults),
             el(
@@ -1483,13 +1606,19 @@
             ],
             [
               "One story",
-              el(
-                "ul",
-                { class: "line" },
-                s.story.map(function (p) {
-                  return el("li", { class: p.mark }, el("strong", null, p.label + ": "), p.value);
+              [
+                el(
+                  "ul",
+                  { class: "line" },
+                  s.story.map(function (p) {
+                    return el("li", { class: p.mark }, el("strong", null, p.label + ": "), p.value);
+                  }),
+                ),
+                run.rules.map(function (r) {
+                  var v = r.findings[0] && r.findings[0].visual;
+                  return v && v.type === "shots" ? visuals.shots(v) : null;
                 }),
-              ),
+              ],
             ],
             ["The decision", el("div", { class: "question" }, list(s.decision))],
           ];

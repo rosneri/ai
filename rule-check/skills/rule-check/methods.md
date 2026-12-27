@@ -19,6 +19,7 @@
 | Order of effects      | Is the order of external actions safe if one fails, or runs twice? | Payments, messages, two systems         | `replace/durable`                 | `timeline`          |
 | Guard the guess       | If the AI gives any answer, can a wrong result get out?            | Each step where a model decides         | The compressor's guess            | `flow`              |
 | Old and new           | Which cases change their answer between two commits?               | A refactor or a rule change             | A new version, same contract      | table of answers    |
+| On every view         | Does the component look right with each option?                    | Visual components ([ui.md](ui.md))      | None                              | grid and pictures   |
 
 The `method` text in `check.json` must be the name in this table. It selects the map.
 

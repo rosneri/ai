@@ -37,20 +37,21 @@
 | `faults`                             | `name`, `kind` (`fault` or `harmless`), `where`, `change`, `broke`, `newFailures`, `ok`                                                                    |
 | `findings`                           | One for each cause                                                                                                                                         |
 | `casesFile`, `casesFileHas`          | The CSV file beside the page. It has all cases, or only failing cases above 100,000                                                                        |
+| `gallery`, `galleryHas`              | View checks only: for each picture `src`, `outcome`, `labels`, and what the page has                                                                       |
 
 ## A finding
 
-| Field                                 | What it says                                                                                     |
-| ------------------------------------- | ------------------------------------------------------------------------------------------------ |
-| `id`, `cause`, `count`                | Id, cause key, and number of failing cases                                                       |
-| `title`, `story`                      | From `notes.json`. `{key}` in a story line becomes the value of the smallest case                |
-| `units`, `unitsTitle`                 | The things that failed, and the name of the list                                                 |
-| `shared`                              | Values that all failing cases of this cause have                                                 |
-| `smallest`, `nearest`                 | Lists of `key`, `label`, `value`, `differs`. `nearest` is `null` when no case passes             |
-| `expected`, `did`                     | From the check, for the smallest case                                                            |
-| `visual`                              | `null`, or a picture: see methods.md                                                             |
-| `firstCases`                          | The first 5 failing cases                                                                        |
-| `affects`                             | `text`, and `basis`: `known` or `guess`                                                          |
-| `shows`, `probableCause`, `confirmed` | Three lists that stay apart                                                                      |
-| `question`                            | A question for the user, or `null`                                                               |
-| `code`                                | `repo`, `commit`, `file`, `line`, `note`, `snippet`, `href` (opens the local file in the editor) |
+| Field                                 | What it says                                                                                        |
+| ------------------------------------- | --------------------------------------------------------------------------------------------------- |
+| `id`, `cause`, `count`                | Id, cause key, and number of failing cases                                                          |
+| `title`, `story`                      | From `notes.json`. `{key}` in a story line becomes the value of the smallest case                   |
+| `units`, `unitsTitle`                 | The things that failed, and the name of the list                                                    |
+| `shared`                              | Values that all failing cases of this cause have                                                    |
+| `smallest`, `nearest`                 | Lists of `key`, `label`, `value`, `differs`. `nearest` is `null` when no case passes                |
+| `expected`, `did`                     | From the check, for the smallest case                                                               |
+| `visual`                              | `null`, or a picture: see methods.md. A view check gives `shots`: `title` and `src` of each picture |
+| `firstCases`                          | The first 5 failing cases                                                                           |
+| `affects`                             | `text`, and `basis`: `known` or `guess`                                                             |
+| `shows`, `probableCause`, `confirmed` | Three lists that stay apart                                                                         |
+| `question`                            | A question for the user, or `null`                                                                  |
+| `code`                                | `repo`, `commit`, `file`, `line`, `note`, `snippet`, `href` (opens the local file in the editor)    |

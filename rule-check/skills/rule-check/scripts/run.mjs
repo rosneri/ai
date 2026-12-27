@@ -12,6 +12,7 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { bundle } from "./bundle.mjs";
 import { render } from "./render.mjs";
+import { runScreens } from "./screens.mjs";
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const args = process.argv.slice(2);
@@ -107,19 +108,50 @@ function plant(file, from, to) {
   return () => fs.writeFileSync(file, before);
 }
 
-async function execute(rule, targetId, dataDir, label, csvFile) {
-  const entry = path.join(work, `${label}.entry.ts`);
+function refuseStandIns(used) {
+  const forbidden = used.filter((name) => !(config.permittedStandIns ?? []).includes(name));
+  if (forbidden.length)
+    stop(
+      `The checked logic used a stand-in that is not permitted: ${forbidden.join(", ")}. Add the real package or permit the stand-in.`,
+    );
+}
+
+/** `nodeModules` of the repo, for the real packages. A monorepo can name other folders. */
+const modulesOf = (targetId) =>
+  (config.realPackages ?? []).length
+    ? (config.nodeModules ?? ["node_modules"]).map((dir) =>
+        path.resolve(reposRoot, targets[targetId].repo, dir),
+      )
+    : [];
+
+async function execute(rule, targetId, dataDir, label, csvFile, shotsDir) {
+  const entry = path.join(work, `${label}.entry${path.extname(rule.entry)}`);
   const source = fs.readFileSync(path.join(checkDir, rule.entry), "utf8");
   fs.writeFileSync(entry, source);
+  // A rule with `look` is about a view: each case renders in a browser.
+  if (rule.look) {
+    const { result, standIns: found } = await runScreens({
+      entry,
+      work,
+      label,
+      codeDir: targets[targetId].dir,
+      config,
+      rule,
+      nodeModules: modulesOf(targetId),
+      csvFile,
+      shotsDir,
+    });
+    found.forEach((name) => standIns.add(name));
+    refuseStandIns(result.standInsUsed);
+    return result;
+  }
   const outfile = path.join(work, `${label}.cjs`);
   const found = await bundle({
     entry,
     outfile,
     aliases: { "@code": targets[targetId].dir, ...(dataDir && { "@data": dataDir }) },
     realPackages: config.realPackages ?? [],
-    nodeModules: (config.realPackages ?? []).length
-      ? [path.resolve(reposRoot, targets[targetId].repo, "node_modules")]
-      : [],
+    nodeModules: modulesOf(targetId),
   });
   found.forEach((name) => standIns.add(name));
   const out = path.join(work, `${label}.json`);
@@ -146,13 +178,7 @@ async function execute(rule, targetId, dataDir, label, csvFile) {
     );
   const result = JSON.parse(fs.readFileSync(out, "utf8"));
   if (result.error) stop(`The check stopped early: ${result.error}`);
-  const forbidden = result.standInsUsed.filter(
-    (name) => !(config.permittedStandIns ?? []).includes(name),
-  );
-  if (forbidden.length)
-    stop(
-      `The checked logic used a stand-in that is not permitted: ${forbidden.join(", ")}. Add the real package or permit the stand-in.`,
-    );
+  refuseStandIns(result.standInsUsed);
   return result;
 }
 
@@ -208,6 +234,7 @@ async function checkRule(rule) {
         dataDir,
         `${rule.id}-v${i}`,
         i === 0 ? path.join(outDir, `cases-${rule.id}.csv`) : null,
+        i === 0 ? path.join(outDir, "shots", rule.id) : null,
       );
       versions.push({
         label: version.label,
