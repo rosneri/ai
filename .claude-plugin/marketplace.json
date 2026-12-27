@@ -75,6 +75,11 @@
       "description": "Run Prime Agent through the Headroom compression proxy, but only when that proxy passes a real health check — otherwise plain prime-agent. Prime Agent ignores ANTHROPIC_BASE_URL, so routing goes through a per-run extension (pi.registerProvider) instead of an env var: nothing durable is written and a dead proxy can never leak into a plain session."
     },
     {
+      "name": "proof-recipe",
+      "source": "./proof-recipe",
+      "description": "Set proof-recipe up for a web project and record its first proof, a page that shows a user flow working."
+    },
+    {
       "name": "rule-check",
       "source": "./rule-check",
       "description": "Finds the rules that must always be true in a part of a system, runs the real code on every combination of chosen values, and shows each case that breaks a rule on a page from a fixed template."

@@ -1,0 +1,8 @@
+{
+  "name": "proof-recipe",
+  "description": "Set proof-recipe up for a web project and record its first proof, a page that shows a user flow working.",
+  "version": "0.1.0",
+  "author": {
+    "name": "rosneri"
+  }
+}
