@@ -1,5 +1,6 @@
 // Runs one check folder from start to end and writes run.json and the page.
 //   node run.mjs <check folder> [--out <folder>] [--open]
+// `bun --no-install run.mjs` does the same.
 // The folder has check.json (what to check), one or more *.ts files (the calls to the real code)
 // and notes.json (the words that a person or Claude wrote about the results).
 // Repos are read with `git archive` only. Nothing is written in them.
@@ -404,7 +405,7 @@ try {
       .sort()
       .map((name) => ({ name, permittedUse: (config.permittedStandIns ?? []).includes(name) })),
     realPackages: config.realPackages ?? [],
-    command: `node ${path.join(here, "run.mjs").replace(os.homedir(), "~")} ${checkDir.replace(os.homedir(), "~")}`,
+    command: `${process.versions.bun ? "bun --no-install" : "node"} ${path.join(here, "run.mjs").replace(os.homedir(), "~")} ${checkDir.replace(os.homedir(), "~")}`,
     simple: notes.simple,
     rules,
     limits: notes.limits,
