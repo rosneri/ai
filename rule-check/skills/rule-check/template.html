@@ -1,0 +1,1661 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta
+      http-equiv="Content-Security-Policy"
+      content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'"
+    />
+    <title>Rule check: {{TITLE}}</title>
+    <script>
+      (function () {
+        try {
+          var t = localStorage.getItem("rc-theme");
+          if (t) document.documentElement.dataset.theme = t;
+        } catch (e) {}
+      })();
+    </script>
+    <style>
+      :root {
+        --bg: #0d1117;
+        --fg: #e6edf3;
+        --mute: #8b949e;
+        --line: #30363d;
+        --card: #161b22;
+        --bad: #ff7b72;
+        --warn: #e3b341;
+        --ok: #56d364;
+        --accent: #58a6ff;
+        --badbg: #2d1517;
+        --okbg: #12261e;
+        --warnbg: #2b2410;
+        --on: #0d1117;
+      }
+      :root[data-theme="light"] {
+        --bg: #fff;
+        --fg: #1f2328;
+        --mute: #59636e;
+        --line: #d0d7de;
+        --card: #f6f8fa;
+        --bad: #b91c28;
+        --warn: #805700;
+        --ok: #146c2e;
+        --accent: #0860c4;
+        --badbg: #ffebe9;
+        --okbg: #dafbe1;
+        --warnbg: #fff4cc;
+        --on: #fff;
+      }
+      * {
+        box-sizing: border-box;
+      }
+      html {
+        scroll-padding-top: 16px;
+      }
+      body {
+        margin: 0;
+        background: var(--bg);
+        color: var(--fg);
+        font:
+          15px/1.55 system-ui,
+          sans-serif;
+        overflow-wrap: break-word;
+      }
+      .layout {
+        display: grid;
+        grid-template-columns: 230px minmax(0, 1fr);
+      }
+      aside {
+        position: sticky;
+        top: 0;
+        align-self: start;
+        height: 100vh;
+        overflow: auto;
+        padding: 20px 14px;
+        border-right: 1px solid var(--line);
+        font-size: 13px;
+      }
+      aside a {
+        display: block;
+        padding: 4px 8px;
+        border-radius: 6px;
+        color: var(--mute);
+        text-decoration: none;
+      }
+      aside a:hover,
+      aside a:focus-visible,
+      aside a.on {
+        color: var(--fg);
+        background: var(--card);
+      }
+      aside .tools {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 6px;
+        margin-top: 14px;
+        padding-top: 10px;
+        border-top: 1px solid var(--line);
+      }
+      main {
+        padding: 24px 32px 80px;
+        max-width: 1200px;
+        width: 100%;
+        margin: 0 auto;
+        min-width: 0;
+      }
+      button,
+      select {
+        font: inherit;
+        font-size: 13px;
+        color: var(--fg);
+        background: var(--card);
+        border: 1px solid var(--line);
+        border-radius: 6px;
+        padding: 4px 10px;
+        cursor: pointer;
+        max-width: 100%;
+      }
+      button:hover,
+      select:hover {
+        border-color: var(--accent);
+      }
+      :focus-visible {
+        outline: 2px solid var(--accent);
+        outline-offset: 2px;
+      }
+      button.on {
+        border-color: var(--accent);
+        color: var(--accent);
+        font-weight: 600;
+      }
+      a {
+        color: var(--accent);
+      }
+      h1 {
+        font-size: 23px;
+        margin: 0 0 4px;
+      }
+      h3 {
+        font-size: 16px;
+        margin: 0 0 8px;
+      }
+      h4 {
+        font-size: 13px;
+        margin: 14px 0 4px;
+        color: var(--mute);
+        text-transform: uppercase;
+        letter-spacing: 0.04em;
+      }
+      ul {
+        margin: 4px 0;
+        padding-left: 20px;
+      }
+      .meta {
+        color: var(--mute);
+        font-size: 13px;
+      }
+      .modes {
+        display: flex;
+        gap: 8px;
+        margin: 14px 0;
+        flex-wrap: wrap;
+      }
+      .card {
+        background: var(--card);
+        border: 1px solid var(--line);
+        border-radius: 8px;
+        padding: 14px 16px;
+        margin: 12px 0;
+        min-width: 0;
+      }
+      .verdict {
+        display: inline-block;
+        font-weight: 700;
+        border: 1px solid currentColor;
+        border-radius: 6px;
+        padding: 0 8px;
+        white-space: nowrap;
+      }
+      .v-broken,
+      .bad {
+        color: var(--bad);
+      }
+      .v-held,
+      .good {
+        color: var(--ok);
+      }
+      .v-held-in-a-sample,
+      .v-weak,
+      .v-empty,
+      .v-unrun,
+      .warn {
+        color: var(--warn);
+      }
+      .big {
+        font-size: 19px;
+        margin: 8px 0;
+      }
+      details.sec {
+        margin-top: 24px;
+        border-top: 1px solid var(--line);
+      }
+      details.sec > summary {
+        cursor: pointer;
+        font-size: 19px;
+        font-weight: 600;
+        padding: 12px 0 8px;
+      }
+      details.more > summary {
+        cursor: pointer;
+        color: var(--accent);
+        font-size: 13px;
+        margin-top: 8px;
+      }
+      .cols {
+        display: grid;
+        grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+        gap: 12px;
+      }
+      .cols > * {
+        min-width: 0;
+        border: 1px solid var(--line);
+        border-radius: 8px;
+        padding: 10px 12px;
+      }
+      dl {
+        display: grid;
+        grid-template-columns: minmax(0, auto) minmax(0, 1fr);
+        gap: 2px 12px;
+        margin: 4px 0;
+      }
+      dt {
+        color: var(--mute);
+      }
+      dd {
+        margin: 0;
+      }
+      dl .diff {
+        background: var(--warnbg);
+        font-weight: 700;
+      }
+      .scroll {
+        overflow-x: auto;
+        max-width: 100%;
+      }
+      .grid th:first-child {
+        position: sticky;
+        left: 0;
+        background: var(--card);
+        max-width: 150px;
+      }
+      .grid td {
+        min-width: 5.5em;
+        white-space: nowrap;
+      }
+      .grid > button {
+        margin-top: 8px;
+      }
+      table {
+        border-collapse: collapse;
+        font-size: 13px;
+      }
+      th,
+      td {
+        border: 1px solid var(--line);
+        padding: 6px 9px;
+        text-align: left;
+        vertical-align: top;
+        min-width: 7em;
+        overflow-wrap: normal;
+      }
+      th {
+        background: var(--card);
+      }
+      td.bad {
+        background: var(--badbg);
+      }
+      td.good {
+        background: var(--okbg);
+      }
+      td.na {
+        color: var(--mute);
+      }
+      table button {
+        width: 100%;
+        text-align: left;
+        background: transparent;
+        border: 0;
+        padding: 0;
+        color: inherit;
+        font-size: 13px;
+      }
+      .strip {
+        display: grid;
+        gap: 4px;
+        margin: 10px 0;
+        font-size: 13px;
+      }
+      .strip > div {
+        display: grid;
+        grid-template-columns: 150px minmax(0, 1fr) auto;
+        gap: 10px;
+        align-items: center;
+      }
+      .bar {
+        height: 10px;
+        border-radius: 5px;
+        background: var(--line);
+        overflow: hidden;
+      }
+      .bar i {
+        display: block;
+        height: 100%;
+        background: var(--accent);
+      }
+      .bar i.bad {
+        background: var(--bad);
+      }
+      pre {
+        margin: 4px 0;
+        padding: 8px 10px;
+        background: var(--bg);
+        border: 1px solid var(--line);
+        border-radius: 6px;
+        overflow-x: auto;
+        font-size: 12px;
+      }
+      code {
+        font-size: 12.5px;
+      }
+      .boxes {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 10px;
+        margin: 10px 0;
+      }
+      .box {
+        border: 1px solid var(--line);
+        border-radius: 8px;
+        padding: 8px 12px;
+        flex: 1 1 220px;
+        background: var(--card);
+      }
+      .box.bad {
+        border-color: var(--bad);
+        background: var(--badbg);
+        color: var(--fg);
+      }
+      .box.good {
+        border-color: var(--ok);
+        background: var(--okbg);
+        color: var(--fg);
+      }
+      .line {
+        list-style: none;
+        padding: 0;
+        border-left: 2px solid var(--line);
+        margin: 10px 0 10px 6px;
+      }
+      .line li {
+        padding: 5px 0 5px 16px;
+        position: relative;
+      }
+      .line li::before {
+        content: "●";
+        position: absolute;
+        left: -7px;
+        color: var(--mute);
+      }
+      .line li.bad::before {
+        content: "✗";
+        color: var(--bad);
+        font-weight: 700;
+      }
+      .line li.good::before {
+        content: "✓";
+        color: var(--ok);
+        font-weight: 700;
+      }
+      .lanes {
+        display: grid;
+        gap: 6px;
+        align-items: center;
+        font-size: 13px;
+      }
+      .flow {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 8px;
+        align-items: center;
+      }
+      .question {
+        border-left: 3px solid var(--warn);
+        padding: 6px 12px;
+        background: var(--warnbg);
+        margin-top: 12px;
+      }
+      .stepnav {
+        display: flex;
+        gap: 10px;
+        align-items: center;
+        margin-top: 12px;
+        flex-wrap: wrap;
+      }
+      .simple {
+        min-height: 320px;
+        font-size: 17px;
+      }
+      [hidden] {
+        display: none !important;
+      }
+      @media (max-width: 800px) {
+        .layout {
+          grid-template-columns: minmax(0, 1fr);
+        }
+        aside {
+          position: static;
+          height: auto;
+          border-right: 0;
+          border-bottom: 1px solid var(--line);
+        }
+        aside nav {
+          display: flex;
+          flex-wrap: wrap;
+        }
+        main {
+          padding: 16px 14px 60px;
+        }
+        .strip > div {
+          grid-template-columns: minmax(0, 1fr) auto;
+        }
+        .strip .bar {
+          grid-column: 1 / -1;
+          grid-row: 2;
+        }
+        dl {
+          grid-template-columns: minmax(0, 1fr);
+        }
+        dd {
+          margin: 0 0 6px;
+        }
+      }
+      @media print {
+        aside,
+        .modes,
+        .stepnav {
+          display: none;
+        }
+        .layout {
+          display: block;
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <div class="layout">
+      <aside>
+        <strong>Rule check</strong>
+        <nav id="toc" aria-label="Contents"></nav>
+        <div class="tools">
+          <button id="theme" type="button"></button>
+          <button id="fold" type="button">Close all</button>
+        </div>
+      </aside>
+      <main>
+        <h1 id="title"></h1>
+        <div class="meta" id="meta"></div>
+        <div class="modes" role="group" aria-label="View">
+          <button type="button" id="m-simple">Simple</button>
+          <button type="button" id="m-detailed">Detailed</button>
+        </div>
+        <div id="simple"></div>
+        <div id="detailed"></div>
+      </main>
+    </div>
+    <script type="application/json" id="run">
+      {{RUN_JSON}}
+    </script>
+    <script>
+      (function () {
+        "use strict";
+        var run = JSON.parse(document.getElementById("run").textContent);
+
+        // All text goes into the page as text nodes. No value becomes markup.
+        function el(tag, attrs) {
+          var node = document.createElement(tag);
+          for (var key in attrs || {}) {
+            if (attrs[key] === null || attrs[key] === undefined || attrs[key] === false) continue;
+            if (key === "class") node.className = attrs[key];
+            else if (key.slice(0, 2) === "on") node.addEventListener(key.slice(2), attrs[key]);
+            else node.setAttribute(key, attrs[key]);
+          }
+          for (var i = 2; i < arguments.length; i++) add(node, arguments[i]);
+          return node;
+        }
+        function add(node, child) {
+          if (child === null || child === undefined || child === false) return;
+          if (Array.isArray(child))
+            child.forEach(function (c) {
+              add(node, c);
+            });
+          else
+            node.appendChild(
+              child instanceof Node ? child : document.createTextNode(String(child)),
+            );
+        }
+        var num = function (n) {
+          return Number(n).toLocaleString("en-US");
+        };
+        var list = function (items) {
+          return el(
+            "ul",
+            null,
+            (items || []).map(function (t) {
+              return el("li", null, t);
+            }),
+          );
+        };
+        var SIGNS = {
+          held: "✓",
+          "held in a sample": "≈",
+          broken: "✗",
+          empty: "∅",
+          weak: "!",
+          unrun: "■",
+        };
+        var verdict = function (v) {
+          return el("span", { class: "verdict v-" + v.replace(/ /g, "-") }, SIGNS[v] + " " + v);
+        };
+        var table = function (head, rows) {
+          return el(
+            "div",
+            { class: "scroll" },
+            el(
+              "table",
+              null,
+              el(
+                "thead",
+                null,
+                el(
+                  "tr",
+                  null,
+                  head.map(function (h) {
+                    return el("th", { scope: "col" }, h);
+                  }),
+                ),
+              ),
+              el("tbody", null, rows),
+            ),
+          );
+        };
+        var safeHref = function (href) {
+          return /^(cursor|vscode):\/\/file\//.test(href || "") || /^[\w.-]+\.csv$/.test(href || "")
+            ? href
+            : null;
+        };
+
+        function strip(rule) {
+          var rows = [
+            ["All cases tried", rule.tried, ""],
+            ["Rule applied", rule.applied, ""],
+            ["Rule broke", rule.broke, "bad"],
+          ];
+          return el(
+            "div",
+            { class: "strip" },
+            rows.map(function (r) {
+              var fill = el("i", { class: r[2] });
+              fill.style.width =
+                (rule.tried ? Math.max(r[1] ? 0.6 : 0, (100 * r[1]) / rule.tried) : 0) + "%";
+              return el(
+                "div",
+                null,
+                el("span", null, r[0]),
+                el("span", { class: "bar", "aria-hidden": "true" }, fill),
+                el("span", null, num(r[1]) + (r[1] === 1 ? " case" : " cases")),
+              );
+            }),
+          );
+        }
+
+        function pairs(entries) {
+          var dl = el("dl");
+          entries.forEach(function (e) {
+            var mark = e.differs ? "diff" : null;
+            add(dl, [
+              el("dt", { class: mark }, e.label),
+              el("dd", { class: mark }, e.value + (e.differs ? " ◀ different" : "")),
+            ]);
+          });
+          return dl;
+        }
+
+        /* One visual for each kind of result. */
+        var visuals = {
+          beforeAfter: function (v) {
+            return el(
+              "div",
+              { class: "cols" },
+              el("div", null, el("h4", null, "Before"), el("pre", null, v.before)),
+              el(
+                "div",
+                null,
+                el("h4", null, "After"),
+                el("pre", null, v.after),
+                v.lost ? el("p", { class: "bad" }, "✗ Lost: " + v.lost) : null,
+              ),
+            );
+          },
+          callers: function (v) {
+            return table(
+              ["Caller"].concat(v.needs),
+              v.callers.map(function (c) {
+                return el(
+                  "tr",
+                  null,
+                  el("th", { scope: "row" }, c.name),
+                  c.met.map(function (m) {
+                    return el("td", { class: m ? "good" : "bad" }, m ? "✓ met" : "✗ not met");
+                  }),
+                );
+              }),
+            );
+          },
+          states: function (v) {
+            var onPath = function (e) {
+              return v.path.some(function (p, i) {
+                return (
+                  i && v.path[i - 1].state === e.from && p.state === e.to && p.action === e.action
+                );
+              });
+            };
+            return el(
+              "div",
+              null,
+              v.edges
+                ? table(
+                    ["From state", "Action", "To state", "On the path to the bad state"],
+                    v.edges.map(function (e) {
+                      var marked = onPath(e);
+                      return el(
+                        "tr",
+                        null,
+                        el("td", null, e.from),
+                        el("td", null, e.action),
+                        el("td", null, e.to),
+                        el("td", { class: marked ? "bad" : "na" }, marked ? "✗ yes" : "no"),
+                      );
+                    }),
+                  )
+                : null,
+              el(
+                "p",
+                { class: "meta" },
+                "States: " + v.states.join(", ") + ". The shortest path to the bad state:",
+              ),
+              el(
+                "ol",
+                { class: "line" },
+                v.path.map(function (p, i) {
+                  return el(
+                    "li",
+                    { class: i === v.path.length - 1 ? "bad" : null },
+                    (p.action ? p.action + " → " : "Start: ") + p.state,
+                  );
+                }),
+              ),
+            );
+          },
+          timeline: function (v) {
+            var grid = el("div", { class: "lanes" });
+            grid.style.gridTemplateColumns =
+              "minmax(90px,auto) repeat(" + v.events.length + ",minmax(110px,1fr))";
+            v.lanes.forEach(function (lane) {
+              add(grid, el("strong", null, lane));
+              v.events.forEach(function (e, i) {
+                add(
+                  grid,
+                  e.lane === lane
+                    ? el(
+                        "div",
+                        { class: "box" + (e.failed ? " bad" : "") },
+                        i + 1 + ". " + e.label + (e.failed ? " ✗ fails here" : ""),
+                      )
+                    : el("span"),
+                );
+              });
+            });
+            return el("div", { class: "scroll" }, grid);
+          },
+          flow: function (v) {
+            return el(
+              "div",
+              { class: "flow" },
+              v.steps.map(function (s, i) {
+                return [
+                  i ? el("span", { "aria-hidden": "true" }, "→") : null,
+                  el(
+                    "div",
+                    { class: "box" + (s.bad ? " bad" : "") },
+                    el("strong", null, s.name),
+                    el("div", null, s.text),
+                  ),
+                ];
+              }),
+            );
+          },
+        };
+
+        function answersTable(rule) {
+          var titles = rule.answersTitles || { first: "First answer", second: "Second answer" };
+          var uniq = function (key) {
+            return rule.answers
+              .map(function (a) {
+                return a[key];
+              })
+              .filter(function (v, i, all) {
+                return all.indexOf(v) === i;
+              })
+              .sort();
+          };
+          var firsts = uniq("first"),
+            seconds = uniq("second");
+          var rows = firsts.map(function (f) {
+            return el(
+              "tr",
+              null,
+              el("th", { scope: "row" }, f),
+              seconds.map(function (s) {
+                var a = rule.answers.filter(function (x) {
+                  return x.first === f && x.second === s;
+                })[0];
+                if (!a) return el("td", { class: "na" }, "0 cases");
+                if (a.broke)
+                  return el(
+                    "td",
+                    { class: "bad" },
+                    "✗ breaks the rule",
+                    el("br"),
+                    num(a.broke) + " of " + num(a.count) + " cases",
+                  );
+                if (a.applied)
+                  return el("td", { class: "good" }, "✓ holds", el("br"), num(a.count) + " cases");
+                return el(
+                  "td",
+                  { class: "na" },
+                  "rule does not apply",
+                  el("br"),
+                  num(a.count) + " cases",
+                );
+              }),
+            );
+          });
+          return [
+            el(
+              "p",
+              { class: "meta" },
+              "Down: " + titles.first + ". Across: " + titles.second + ".",
+            ),
+            table([titles.first + " ↓  /  " + titles.second + " →"].concat(seconds), rows),
+          ];
+        }
+
+        function grid(rule) {
+          var dims = rule.dimensions,
+            g = rule.grid,
+            rowDim = dims[g.rows],
+            colDim = dims[g.cols];
+          var filters = dims.map(function () {
+            return -1;
+          });
+          var every = false;
+          var out = el("div", { class: "grid" }),
+            detail = el(
+              "div",
+              { class: "card", "aria-live": "polite" },
+              "Select a cell to see its smallest failing case.",
+            );
+          function cellsNow() {
+            if (
+              filters.every(function (f) {
+                return f < 0;
+              })
+            )
+              return rule.cells;
+            var cells = rowDim.values.map(function () {
+              return colDim.values.map(function () {
+                return { tried: 0, applied: 0, broke: 0, example: null, score: 1e9 };
+              });
+            });
+            var text = rule.outcomes,
+              at = dims.map(function () {
+                return 0;
+              });
+            for (var n = 0; n < text.length; n++) {
+              var o = text[n];
+              if (
+                o !== "-" &&
+                filters.every(function (f, i) {
+                  return f < 0 || at[i] === f;
+                })
+              ) {
+                var c = cells[at[g.rows]][at[g.cols]];
+                c.tried++;
+                if (o !== "0") c.applied++;
+                if (o === "2") {
+                  c.broke++;
+                  var score = 0;
+                  for (var k = 0; k < dims.length; k++) if (at[k] !== dims[k].plain) score++;
+                  if (score < c.score) {
+                    c.score = score;
+                    c.example = at.map(function (v, i) {
+                      return dims[i].values[v].label;
+                    });
+                  }
+                }
+              }
+              for (var i = dims.length - 1; i >= 0; i--) {
+                if (++at[i] < dims[i].values.length) break;
+                at[i] = 0;
+              }
+            }
+            return cells;
+          }
+          function draw() {
+            var cells = cellsNow();
+            // Rows and columns with the most failures come first, so that a failure is never off the screen.
+            var order = function (values, sum) {
+              return values
+                .map(function (v, i) {
+                  return i;
+                })
+                .sort(function (a, b) {
+                  return sum(b) - sum(a) || a - b;
+                });
+            };
+            var rowBroke = function (r) {
+              return cells[r].reduce(function (n, c) {
+                return n + c.broke;
+              }, 0);
+            };
+            var colBroke = function (c) {
+              return cells.reduce(function (n, row) {
+                return n + row[c].broke;
+              }, 0);
+            };
+            var rowOrder = order(rowDim.values, rowBroke),
+              colOrder = order(colDim.values, colBroke);
+            var failing = rowOrder.filter(function (r) {
+              return rowBroke(r) > 0;
+            });
+            var hidden = failing.length && !every ? rowOrder.length - failing.length : 0;
+            if (hidden) rowOrder = failing;
+            var rows = rowOrder.map(function (r) {
+              var rv = rowDim.values[r];
+              return el(
+                "tr",
+                null,
+                el("th", { scope: "row" }, rv.label),
+                colOrder.map(function (c) {
+                  var cv = colDim.values[c],
+                    cell = cells[r][c];
+                  var cls = cell.broke ? "bad" : cell.applied ? "good" : "na";
+                  var text =
+                    (cell.broke ? "✗ " : cell.applied ? "✓ " : "– ") +
+                    num(cell.broke) +
+                    " / " +
+                    num(cell.tried);
+                  return el(
+                    "td",
+                    { class: cls },
+                    el(
+                      "button",
+                      {
+                        type: "button",
+                        "aria-label":
+                          rowDim.label +
+                          " " +
+                          rv.label +
+                          ", " +
+                          colDim.label +
+                          " " +
+                          cv.label +
+                          ": " +
+                          cell.broke +
+                          " failed of " +
+                          cell.tried,
+                        onclick: function () {
+                          detail.textContent = "";
+                          add(
+                            detail,
+                            el(
+                              "strong",
+                              null,
+                              rv.label +
+                                " × " +
+                                cv.label +
+                                ": " +
+                                num(cell.broke) +
+                                " failed of " +
+                                num(cell.tried) +
+                                " cases",
+                            ),
+                          );
+                          if (cell.example)
+                            add(detail, [
+                              el("h4", null, "Smallest failing case in this cell"),
+                              pairs(
+                                dims.map(function (d, i) {
+                                  return { label: d.label, value: cell.example[i] };
+                                }),
+                              ),
+                            ]);
+                          else add(detail, el("p", null, "No case in this cell broke the rule."));
+                        },
+                      },
+                      text,
+                    ),
+                  );
+                }),
+              );
+            });
+            out.textContent = "";
+            add(
+              out,
+              table(
+                [rowDim.label + " ↓  /  " + colDim.label + " →"].concat(
+                  colOrder.map(function (c) {
+                    return colDim.values[c].label;
+                  }),
+                ),
+                rows,
+              ),
+            );
+            if (failing.length && failing.length < rowDim.values.length)
+              add(
+                out,
+                el(
+                  "button",
+                  {
+                    type: "button",
+                    onclick: function () {
+                      every = !every;
+                      draw();
+                    },
+                  },
+                  every
+                    ? "Show only the rows with a failure"
+                    : "Show " + num(hidden) + " more rows with no failure",
+                ),
+              );
+          }
+          var selects = !rule.outcomes
+            ? el("p", { class: "meta" }, "This run has too many cases for filters in the page.")
+            : el(
+                "div",
+                { class: "modes" },
+                dims.map(function (d, i) {
+                  if (i === g.rows || i === g.cols) return null;
+                  var s = el(
+                    "select",
+                    {
+                      onchange: function () {
+                        filters[i] = Number(s.value);
+                        draw();
+                      },
+                    },
+                    el("option", { value: "-1" }, "all"),
+                    d.values.map(function (v, k) {
+                      return el("option", { value: String(k) }, v.label);
+                    }),
+                  );
+                  return el("label", null, d.label + " ", s);
+                }),
+              );
+          draw();
+          return [
+            selects,
+            out,
+            el(
+              "p",
+              { class: "meta" },
+              'Each cell shows failed / tried. Rows and columns with the most failures come first. Rows are "' +
+                rowDim.label +
+                '" and columns are "' +
+                colDim.label +
+                '". These two values separate failures from passes best.',
+            ),
+            detail,
+          ];
+        }
+
+        function map(rule) {
+          var compare =
+            ["Two codes, one answer", "Short reference", "Old and new"].indexOf(rule.method) >= 0;
+          var gridded =
+            ["Always true", "Always an answer", "Allowed answers"].indexOf(rule.method) >= 0;
+          if (compare && rule.answers && rule.answers.length) return answersTable(rule);
+          if (gridded && rule.grid && rule.cells) return grid(rule);
+          var drawn = (rule.findings || []).filter(function (f) {
+            return f.visual && visuals[f.visual.type];
+          });
+          return drawn.length
+            ? drawn.map(function (f) {
+                return [el("h4", null, f.title), visuals[f.visual.type](f.visual)];
+              })
+            : el("p", null, "This rule has no map.");
+        }
+
+        function finding(f, rule) {
+          var moved =
+            f.nearest &&
+            f.nearest.filter(function (e) {
+              return e.differs;
+            });
+          return el(
+            "article",
+            { class: "card", id: f.id },
+            el("h3", null, "✗ " + f.title),
+            el("p", null, el("strong", null, "Rule: "), rule.sentence),
+            el(
+              "p",
+              { class: "meta" },
+              num(f.count) +
+                " failing cases have this cause." +
+                (f.shared.length
+                  ? " All of them share: " +
+                    f.shared
+                      .map(function (s) {
+                        return s.label + " = " + s.value;
+                      })
+                      .join("; ") +
+                    "."
+                  : ""),
+            ),
+            f.units && f.units.length
+              ? el(
+                  "details",
+                  { class: "more", open: f.units.length <= 12 ? "" : null },
+                  el(
+                    "summary",
+                    null,
+                    (f.unitsTitle || "What failed") + " (" + num(f.units.length) + ")",
+                  ),
+                  list(f.units),
+                )
+              : null,
+            f.story.length
+              ? [el("h4", null, "The smallest case, as a story (made-up names)"), list(f.story)]
+              : null,
+            el(
+              "div",
+              { class: "cols" },
+              el("div", null, el("h4", null, "We expected"), el("p", null, f.expected)),
+              el("div", null, el("h4", null, "The code did"), el("p", { class: "bad" }, f.did)),
+            ),
+            f.visual && visuals[f.visual.type] ? visuals[f.visual.type](f.visual) : null,
+            el(
+              "h4",
+              null,
+              moved && moved.length === 1
+                ? "The one change that makes it pass"
+                : f.nearest
+                  ? "The nearest case that passes"
+                  : "No case passes",
+            ),
+            el(
+              "div",
+              { class: "cols" },
+              el("div", null, el("strong", { class: "bad" }, "✗ Fails"), pairs(f.smallest)),
+              f.nearest
+                ? el("div", null, el("strong", { class: "good" }, "✓ Passes"), pairs(f.nearest))
+                : null,
+            ),
+            el(
+              "h4",
+              null,
+              "Who it can affect (" + (f.affects.basis === "known" ? "known" : "a guess") + ")",
+            ),
+            el("p", null, f.affects.text),
+            el(
+              "div",
+              { class: "cols" },
+              el("div", null, el("h4", null, "The check shows"), list(f.shows)),
+              el("div", null, el("h4", null, "Probable cause"), list(f.probableCause)),
+              el("div", null, el("h4", null, "Confirmed"), list(f.confirmed)),
+            ),
+            f.code.length
+              ? el(
+                  "details",
+                  { class: "more" },
+                  el("summary", null, "Code lines (" + f.code.length + ")"),
+                  f.code.map(function (c) {
+                    var where = c.repo + "/" + c.file + ":" + c.line + " at commit " + c.commit;
+                    return el(
+                      "div",
+                      null,
+                      el(
+                        "p",
+                        null,
+                        c.note,
+                        el("br"),
+                        safeHref(c.href) ? el("a", { href: safeHref(c.href) }, where) : where,
+                      ),
+                      el("pre", null, c.snippet),
+                    );
+                  }),
+                  el(
+                    "p",
+                    { class: "meta" },
+                    "A link opens your local file. Your checkout can be at a different commit, so the line can move.",
+                  ),
+                )
+              : null,
+            f.question
+              ? el(
+                  "p",
+                  { class: "question" },
+                  el("strong", null, "A question for you: "),
+                  f.question,
+                )
+              : null,
+            el(
+              "details",
+              { class: "more" },
+              el("summary", null, "First " + f.firstCases.length + " cases of " + num(f.count)),
+              table(
+                rule.dimensions.map(function (d) {
+                  return d.label;
+                }),
+                f.firstCases.map(function (c) {
+                  return el(
+                    "tr",
+                    null,
+                    c.map(function (v) {
+                      return el("td", null, v);
+                    }),
+                  );
+                }),
+              ),
+              el(
+                "p",
+                null,
+                el("a", { href: safeHref(rule.casesFile), download: true }, rule.casesFile),
+                " has " + rule.casesFileHas + ".",
+              ),
+            ),
+          );
+        }
+
+        function section(id, title, body) {
+          return el(
+            "details",
+            { class: "sec", id: id, open: "" },
+            el("summary", null, title),
+            body,
+          );
+        }
+
+        function standInText(label, items) {
+          return el(
+            "p",
+            null,
+            el("strong", null, label + " (" + items.length + "): "),
+            items.length
+              ? items
+                  .map(function (s) {
+                    return s.name;
+                  })
+                  .join(", ")
+              : "none",
+          );
+        }
+
+        function detailed() {
+          var rules = run.rules,
+            limits = run.limits;
+          var findings = [];
+          rules.forEach(function (r) {
+            r.findings.forEach(function (f) {
+              findings.push(finding(f, r));
+            });
+          });
+          var held = rules.filter(function (r) {
+            return r.verdict !== "broken";
+          });
+          var result = [
+            el("p", { class: "big" }, verdict(run.result.verdict), " ", run.result.sentence),
+            el(
+              "p",
+              null,
+              num(run.result.rulesBroken) +
+                " of " +
+                num(run.result.rulesChecked) +
+                " checked rules broke.",
+            ),
+            rules
+              .filter(function (r) {
+                return r.verdict === "broken";
+              })
+              .concat(held)
+              .map(function (r) {
+                return el(
+                  "div",
+                  { class: "card" },
+                  el("p", null, verdict(r.verdict), " ", el("strong", null, r.sentence)),
+                  el("p", { class: "meta" }, run.result.perRule[r.id]),
+                  strip(r),
+                );
+              }),
+          ];
+          var all = table(
+            [
+              "Verdict",
+              "Rule",
+              "Method",
+              "Source of the rule",
+              "Cases tried",
+              "Cases where the rule applied",
+              "Cases that broke it",
+            ],
+            rules.map(function (r) {
+              return el(
+                "tr",
+                null,
+                el("td", null, verdict(r.verdict)),
+                el("td", null, r.sentence),
+                el("td", null, r.method),
+                el("td", null, r.source),
+                el(
+                  "td",
+                  null,
+                  num(r.tried) +
+                    (r.sample
+                      ? " (sample of " + num(r.sample.total) + ", seed " + r.sample.seed + ")"
+                      : ""),
+                ),
+                el("td", null, num(r.applied)),
+                el("td", null, num(r.broke)),
+              );
+            }),
+          );
+          var versions = rules
+            .filter(function (r) {
+              return r.versions.length > 1;
+            })
+            .map(function (r) {
+              return [
+                el("h4", null, "Same rule, each version"),
+                table(
+                  [
+                    "Version",
+                    "Commit",
+                    "Tried",
+                    "Applied",
+                    "Broke",
+                    "Same outcome for each case as the first version",
+                  ],
+                  r.versions.map(function (v) {
+                    return el(
+                      "tr",
+                      null,
+                      el("td", null, v.label),
+                      el("td", null, v.commit),
+                      el("td", null, num(v.tried)),
+                      el("td", null, num(v.applied)),
+                      el("td", null, num(v.broke)),
+                      el("td", null, v.same === null ? "this is the first" : v.same ? "yes" : "no"),
+                    );
+                  }),
+                ),
+              ];
+            });
+          var faults = rules.map(function (r) {
+            return [
+              el("h4", null, r.sentence),
+              r.faults.length
+                ? table(
+                    ["Change in a temporary copy", "Kind", "What the check did", "Result"],
+                    r.faults.map(function (f) {
+                      var did =
+                        f.kind === "fault"
+                          ? num(f.newFailures) +
+                            " new failing cases (" +
+                            num(f.broke) +
+                            " failed in total)"
+                          : f.ok
+                            ? "gave the same outcome for each case"
+                            : "gave a different outcome";
+                      var say =
+                        f.kind === "fault"
+                          ? f.ok
+                            ? "✓ found"
+                            : "✗ missed"
+                          : f.ok
+                            ? "✓ same"
+                            : "✗ changed";
+                      return el(
+                        "tr",
+                        null,
+                        el(
+                          "td",
+                          null,
+                          f.name,
+                          el("br"),
+                          el("code", null, f.change),
+                          el("br"),
+                          el("span", { class: "meta" }, f.where),
+                        ),
+                        el("td", null, f.kind === "fault" ? "planted fault" : "harmless change"),
+                        el("td", null, did),
+                        el("td", { class: f.ok ? "good" : "bad" }, say),
+                      );
+                    }),
+                  )
+                : el(
+                    "p",
+                    { class: "warn" },
+                    r.verdict === "unrun" ? "Not run." : "! No planted change ran for this rule.",
+                  ),
+            ];
+          });
+          var notTried = rules.map(function (r) {
+            return r.dimensions
+              ? el(
+                  "details",
+                  { class: "more" },
+                  el("summary", null, "The values that we tried, and why: " + r.sentence),
+                  table(
+                    ["Value", "Choice", "Why it is there"],
+                    [].concat.apply(
+                      [],
+                      r.dimensions.map(function (d) {
+                        return d.values.map(function (v) {
+                          return el(
+                            "tr",
+                            null,
+                            el("td", null, d.label),
+                            el("td", null, v.label),
+                            el("td", null, v.why),
+                          );
+                        });
+                      }),
+                    ),
+                  ),
+                )
+              : null;
+          });
+          var limitsBody = [
+            el("h4", null, "Values and parts that we did not try"),
+            list(limits.notTried),
+            notTried,
+            el("h4", null, "Stand-ins (a fake in place of a package, a network or a database)"),
+            standInText(
+              "Loaded, and never used by the checked logic",
+              run.standIns.filter(function (s) {
+                return !s.permittedUse;
+              }),
+            ),
+            standInText(
+              "The checked logic is permitted to call",
+              run.standIns.filter(function (s) {
+                return s.permittedUse;
+              }),
+            ),
+            run.realPackages.length
+              ? el("p", null, "Real packages: " + run.realPackages.join(", "))
+              : null,
+            el("h4", null, "Assumptions"),
+            list(limits.assumptions),
+            el("h4", null, "Age of the data"),
+            list(limits.dataAge),
+            el("h4", null, "Parts that we did not read"),
+            list(limits.notRead),
+            el(
+              "p",
+              { class: "meta" },
+              "A check can find a gap or a conflict. It cannot say if a rule is the rule that the business wants. A person decides that.",
+            ),
+          ];
+          var again = [
+            el("h4", null, "Command"),
+            el("pre", null, run.command),
+            el("h4", null, "Commits"),
+            table(
+              ["Repo", "Commit", "Date of the commit", "Folders"],
+              run.targets.map(function (t) {
+                return el(
+                  "tr",
+                  null,
+                  el("td", null, t.repo),
+                  el("td", null, el("code", null, t.commit.slice(0, 8))),
+                  el("td", null, t.commitDate),
+                  el("td", null, t.paths.join(", ")),
+                );
+              }),
+            ),
+            el("h4", null, "Data files"),
+            run.dataFiles.length
+              ? table(
+                  ["Repo", "Commit", "File", "SHA-256 (start)"],
+                  run.dataFiles.map(function (d) {
+                    return el(
+                      "tr",
+                      null,
+                      el("td", null, d.repo),
+                      el("td", null, d.commit),
+                      el("td", null, d.path),
+                      el("td", null, el("code", null, d.sha256)),
+                    );
+                  }),
+                )
+              : el("p", null, "None. This check reads code only."),
+            el(
+              "p",
+              null,
+              "Environment: " + run.environment.name + ". " + (run.environment.note || ""),
+            ),
+            el(
+              "p",
+              null,
+              "Time of this run: " +
+                run.startedAt +
+                " (UTC). Length: " +
+                run.durationSeconds +
+                " seconds.",
+            ),
+          ];
+          return [
+            section("result", "The result", result),
+            section(
+              "findings",
+              "The findings",
+              findings.length ? findings : el("p", null, "No finding."),
+            ),
+            section(
+              "map",
+              "The map of cases",
+              rules.map(function (r) {
+                return r.tried ? [el("h3", null, r.sentence), map(r), strip(r)] : null;
+              }),
+            ),
+            section("rules", "All the rules", [all, versions]),
+            section("fail", "Can this check fail?", faults),
+            el(
+              "section",
+              { class: "sec", id: "limits" },
+              el("h2", null, "What this does not show"),
+              limitsBody,
+            ),
+            section("again", "Run it again", again),
+          ];
+        }
+
+        /* The simple view: the parts, the rule, one story and the decision, one step at a time. */
+        function simple(host) {
+          var s = run.simple;
+          var steps = [
+            [
+              "The parts",
+              el(
+                "div",
+                { class: "boxes" },
+                s.parts.map(function (p) {
+                  return el(
+                    "div",
+                    { class: "box" },
+                    el("strong", null, p.name),
+                    el("div", null, p.text),
+                  );
+                }),
+              ),
+            ],
+            [
+              "The rule",
+              [
+                list(s.rule),
+                el("p", null, verdict(run.result.verdict), " ", run.result.sentence),
+                run.rules.map(function (r) {
+                  return r.tried ? strip(r) : null;
+                }),
+              ],
+            ],
+            [
+              "One story",
+              el(
+                "ul",
+                { class: "line" },
+                s.story.map(function (p) {
+                  return el("li", { class: p.mark }, el("strong", null, p.label + ": "), p.value);
+                }),
+              ),
+            ],
+            ["The decision", el("div", { class: "question" }, list(s.decision))],
+          ];
+          var at = 0,
+            pane = el("div", { class: "card simple", "aria-live": "polite" }),
+            pos = el("span", { class: "meta" });
+          var back = el(
+            "button",
+            {
+              type: "button",
+              onclick: function () {
+                show(at - 1);
+              },
+            },
+            "← Back",
+          );
+          var next = el(
+            "button",
+            {
+              type: "button",
+              onclick: function () {
+                show(at + 1);
+              },
+            },
+            "Next →",
+          );
+          function show(i) {
+            at = Math.max(0, Math.min(steps.length - 1, i));
+            pane.textContent = "";
+            add(pane, [el("h3", null, at + 1 + ". " + steps[at][0]), steps[at][1]]);
+            pos.textContent = "Step " + (at + 1) + " of " + steps.length;
+            back.disabled = at === 0;
+            next.disabled = at === steps.length - 1;
+            [].forEach.call(document.querySelectorAll("#toc a"), function (a, k) {
+              a.classList.toggle("on", mode === "simple" && k === at);
+            });
+          }
+          add(host, [
+            pane,
+            el(
+              "div",
+              { class: "stepnav" },
+              back,
+              pos,
+              next,
+              el("span", { class: "meta" }, "Left and right arrow keys also work."),
+            ),
+          ]);
+          return {
+            show: show,
+            move: function (d) {
+              show(at + d);
+            },
+            names: steps.map(function (x) {
+              return x[0];
+            }),
+          };
+        }
+
+        var mode = "simple";
+        document.getElementById("title").textContent = run.title;
+        add(
+          document.getElementById("meta"),
+          "Run on " + run.startedAt.slice(0, 10) + " (UTC) · environment: " + run.environment.name,
+        );
+        var walk = simple(document.getElementById("simple"));
+        add(document.getElementById("detailed"), detailed());
+
+        function toc() {
+          var nav = document.getElementById("toc");
+          nav.textContent = "";
+          if (mode === "simple") {
+            walk.names.forEach(function (name, i) {
+              add(
+                nav,
+                el(
+                  "a",
+                  {
+                    href: "#simple",
+                    onclick: function (e) {
+                      e.preventDefault();
+                      walk.show(i);
+                    },
+                  },
+                  i + 1 + ". " + name,
+                ),
+              );
+            });
+            walk.move(0);
+          } else {
+            [].forEach.call(document.querySelectorAll("#detailed .sec"), function (s) {
+              add(
+                nav,
+                el(
+                  "a",
+                  {
+                    href: "#" + s.id,
+                    onclick: function () {
+                      if (s.tagName === "DETAILS") s.open = true;
+                    },
+                  },
+                  s.querySelector("summary, h2").textContent,
+                ),
+              );
+            });
+          }
+        }
+        function setMode(next) {
+          mode = next;
+          document.getElementById("simple").hidden = mode !== "simple";
+          document.getElementById("detailed").hidden = mode !== "detailed";
+          document.getElementById("fold").hidden = mode !== "detailed";
+          ["simple", "detailed"].forEach(function (m) {
+            var b = document.getElementById("m-" + m);
+            b.classList.toggle("on", m === mode);
+            b.setAttribute("aria-pressed", String(m === mode));
+          });
+          toc();
+        }
+        document.getElementById("m-simple").onclick = function () {
+          setMode("simple");
+        };
+        document.getElementById("m-detailed").onclick = function () {
+          setMode("detailed");
+        };
+        document.getElementById("fold").onclick = function () {
+          var all = [].slice.call(document.querySelectorAll("details.sec"));
+          var open = !all.some(function (d) {
+            return d.open;
+          });
+          all.forEach(function (d) {
+            d.open = open;
+          });
+          this.textContent = open ? "Close all" : "Open all";
+        };
+        document.addEventListener("keydown", function (e) {
+          if (
+            mode !== "simple" ||
+            /INPUT|SELECT|TEXTAREA/.test(e.target.tagName) ||
+            e.altKey ||
+            e.metaKey ||
+            e.ctrlKey
+          )
+            return;
+          if (e.key === "ArrowRight") walk.move(1);
+          if (e.key === "ArrowLeft") walk.move(-1);
+        });
+        var theme = document.getElementById("theme");
+        var light = function () {
+          return document.documentElement.dataset.theme === "light";
+        };
+        theme.textContent = light() ? "Dark" : "Light";
+        theme.onclick = function () {
+          var next = light() ? "dark" : "light";
+          document.documentElement.dataset.theme = next;
+          try {
+            localStorage.setItem("rc-theme", next);
+          } catch (e) {}
+          theme.textContent = next === "light" ? "Dark" : "Light";
+        };
+        setMode(location.hash && location.hash !== "#simple" ? "detailed" : "simple");
+        if (location.hash && mode === "detailed") {
+          var t = document.getElementById(location.hash.slice(1));
+          if (t) t.scrollIntoView();
+        }
+      })();
+    </script>
+  </body>
+</html>
