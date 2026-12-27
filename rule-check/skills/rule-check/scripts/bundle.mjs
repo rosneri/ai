@@ -1,28 +1,46 @@
 // Bundles one check with the real code at a fixed commit. No install is necessary.
 // Each npm package gets a stand-in that records its use. Node modules that reach
 // the network, the disk or another program also get a stand-in.
+import { spawnSync } from "node:child_process";
 import { createRequire, builtinModules } from "node:module";
 import fs from "node:fs";
 import path from "node:path";
 
 const require = createRequire(import.meta.url);
 
-export function findEsbuild() {
-  // RULE_CHECK_ESBUILD first, then a normal install seen from the current folder or from this file.
-  const from = [process.env.RULE_CHECK_ESBUILD, "esbuild"].filter(Boolean);
-  for (const name of from) {
-    for (const base of [createRequire(path.join(process.cwd(), "x.js")), require]) {
-      try {
-        return base(name);
-      } catch {
-        // Try the next place.
+/**
+ * The package in the variable first. Then a normal install seen from the current folder, from this
+ * file, or from the global npm folder.
+ */
+export function findPackage(variable, names) {
+  const bases = [createRequire(path.join(process.cwd(), "x.js")), require];
+  const wanted = [process.env[variable], ...names].filter(Boolean);
+  const find = () => {
+    for (const name of wanted) {
+      for (const base of bases) {
+        try {
+          return base(name);
+        } catch {
+          // Try the next place.
+        }
       }
     }
+    return null;
+  };
+  let found = find();
+  if (!found) {
+    const root = spawnSync("npm", ["root", "-g"], { encoding: "utf8" }).stdout?.trim();
+    if (root) bases.push(createRequire(path.join(root, "x.js")));
+    for (const name of names) if (root) wanted.push(path.join(root, name));
+    found = find();
   }
+  if (found) return found;
   throw new Error(
-    "No esbuild found. Install it, or set RULE_CHECK_ESBUILD to an esbuild package folder.",
+    `No ${names[0]} found. Install it, or set ${variable} to a ${names[0]} package folder.`,
   );
 }
+
+export const findEsbuild = () => findPackage("RULE_CHECK_ESBUILD", ["esbuild"]);
 
 const DENIED = new Set([
   "child_process",
@@ -64,6 +82,8 @@ export async function bundle({
   aliases = {},
   realPackages = [],
   nodeModules = [],
+  paths = {},
+  browser = false,
 }) {
   const esbuild = findEsbuild();
   const standIns = new Set();
@@ -84,9 +104,20 @@ export async function bundle({
           args.pluginData === "skip"
         )
           return undefined;
+        // In a browser bundle, a real package brings its own dependencies.
+        if (browser && args.importer.includes(`${path.sep}node_modules${path.sep}`))
+          return undefined;
+        // Path aliases of the repo, for example { "@": "src" }.
+        const alias = Object.keys(paths).find((a) => args.path.startsWith(a + "/"));
+        if (alias)
+          return build.resolve("./" + path.join(paths[alias], args.path.slice(alias.length + 1)), {
+            resolveDir: aliases["@code"],
+            kind: args.kind,
+            pluginData: "skip",
+          });
         const bare = args.path.replace(/^node:/, "");
         if (builtinModules.includes(bare)) {
-          if (!DENIED.has(bare)) return { path: args.path, external: true };
+          if (!browser && !DENIED.has(bare)) return { path: args.path, external: true };
           standIns.add(bare);
           return { path: bare, namespace: "stand-in" };
         }
@@ -114,8 +145,20 @@ export async function bundle({
     entryPoints: [entry],
     outfile,
     bundle: true,
-    platform: "node",
-    format: "cjs",
+    platform: browser ? "browser" : "node",
+    format: browser ? "iife" : "cjs",
+    ...(browser && {
+      jsx: "automatic",
+      define: { "process.env.NODE_ENV": '"development"', "import.meta.env": "{}" },
+      loader: {
+        ".module.css": "local-css",
+        ".svg": "dataurl",
+        ".png": "dataurl",
+        ".jpg": "dataurl",
+        ".woff": "dataurl",
+        ".woff2": "dataurl",
+      },
+    }),
     plugins: [plugin],
     logLevel: "silent",
     nodePaths: nodeModules,
