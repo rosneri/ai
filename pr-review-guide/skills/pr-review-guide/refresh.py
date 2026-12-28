@@ -50,6 +50,8 @@ SECTION_IDS = {
     "modules",
     "api",
     "risks",
+    "overcomplication",
+    "overengineering",
     "rcomments",
     "suggestions",
     "notread",

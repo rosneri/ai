@@ -130,6 +130,8 @@ def filled(files: str = "", more: str = "") -> str:
 <section id="risks">
   <article data-risk="high" data-how="guess" data-tests="none: no test sets a limit"><h4>A long lock blocks payouts</h4><ul><li>Nothing limits it.</li></ul></article>
   <h3>Questions for the author</h3><ul data-asks><li>How long can the lock last?</li></ul></section>
+<section id="overcomplication" data-none="Each step is needed."></section>
+<section id="overengineering" data-none="Each option has a caller."></section>
 <section id="missing"><ul data-gap="description"><li data-how="seen" data-at="src/card.repository.ts:9">It says nothing about the lock.</li></ul>
   <ul data-gap="ticket" data-none="The ticket could not be opened."></ul>
   <ul data-gap="unread"><li>Callers in the admin app.</li></ul></section>

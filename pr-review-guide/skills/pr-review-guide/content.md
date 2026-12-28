@@ -165,6 +165,22 @@ what is in it. Generated files do not need it. The page says so there and on the
 **risks**: an `<article>`, without `data-kind`, for each open risk that needs a decision and is not in matters, then
 `<h3>Questions for the author</h3>` with `<ul data-asks>`: 2 to 5 questions that the code cannot answer.
 
+**overcomplication** and **overengineering**: two parts about code that could be smaller. Look for both in every full guide,
+without being asked. An `<article>`, without `data-kind` and `data-tests`, for each case, at most 5 in a part.
+
+- **overcomplication**: what the PR needs to do, done in a harder way than it needs. A layer or a helper that only passes on,
+  state that could be worked out, deep nesting or flags that work against each other, the same thing done twice, own code for what
+  the language, a library or this repository already does.
+- **overengineering**: built for a need that is not there. An option or a setting that nobody sets, an interface with one
+  implementation, a general form with one caller, handling for a case that cannot happen, a hook for later. Search for callers and
+  settings before you say that there are none. A need that the description or the ticket names is a need.
+
+Title: what could be smaller. Bullets: **There** (what the code does now), **Simpler** (the smaller form, with the same behavior),
+**Cost** (what keeping it costs, and what the smaller form would give up), and a `<pre data-at>`. That it is too much is your
+judgment: mark the title `guess`, and the bullets that the lines prove `seen`. `data-risk` is mostly `low` or `info`. A case that
+is also a risk stands in matters, and here only a link to it. Code that is only long, or in a style you would not choose, is not a
+case. With none, leave no article and say what you looked at: `<section id="overengineering" data-none="Each new option has a caller that sets it."></section>`
+
 **rcomments**: an `<article data-risk data-how data-comment="ID" data-action>` for each thread that a person or a
 review bot opened, with the id that start.py printed. Leave out CI noise. When there is nothing else, say so in `data-none`. Title: the point of the comment. Bullets:
 **Said** (a short `<q>`), **Meant**, **Relevant** (yes, partly, no, or already done in which commit, with the

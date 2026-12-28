@@ -8,7 +8,7 @@ Read the draft before the code: What matters, impact, risks, comments and What i
 Then confirm every suggestion in the code. The guide is context, not proof.
 
 - A suggestion is a concrete change, test or follow-up that ties to an item, a comment or a gap.
-- Prefer defects, missing tests on a flagged path, broken contracts and unsafe defaults. No nits.
+- Prefer defects, missing tests on a flagged path, broken contracts, unsafe defaults and a function that mixes the concerns of two flows. No nits.
 - Do not repeat a risk, unless you say what to change.
 - 0 to 12. When there is none: `<section id="suggestions"><p>No suggestions. Checked against the guide and the change.</p></section>`
 

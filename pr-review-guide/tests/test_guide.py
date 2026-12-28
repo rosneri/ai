@@ -38,6 +38,14 @@ class NewGuide(PullCase):
         self.assertIn("Last checked", page)
         self.assertNotIn("a note for the writer", page)
 
+    def test_a_case_that_could_be_smaller(self) -> None:
+        self.start()
+        case = '<article data-risk="low" data-how="guess"><h4>The wrapper only passes on</h4><ul><li>One caller.</li></ul></article>'
+        self.finish(filled().replace('data-none="Each option has a caller.">', f">{case}"))
+        page = self.page()
+        self.assertIn("Overcomplication", page)
+        self.assertIn("overengineering-the-wrapper-only-passes-on", page)
+
     def test_code_is_exactly_as_in_git(self) -> None:
         page = self.write()
         shown = re.search(r'<code data-lang="diff"[^>]*>(.*?)</code>', page, re.S).group(1)

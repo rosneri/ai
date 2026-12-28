@@ -19,6 +19,8 @@
     "#matters > .card",
     ".part > .card:not(.file)",
     "#risks > .card",
+    "#overcomplication > .card",
+    "#overengineering > .card",
     "#suggestions > .card",
     "#impact table tr:not(:first-child)",
     "#impact .jump",
@@ -85,7 +87,7 @@
   if (!document.getElementById("start")) {
     firstScreen();
     const ORDER =
-      "matters files impact risks rcomments suggestions notread why journey arch data modules api".split(
+      "matters files impact risks overcomplication overengineering rcomments suggestions notread why journey arch data modules api".split(
         " ",
       );
     const place = (section) => ORDER.indexOf(section.id) + 1 || ORDER.length + 1;
@@ -181,7 +183,7 @@
 
   // A long paragraph becomes bullets, one sentence each.
   for (const paragraph of all(
-    ".card p:not(.note, .na, .without, .guard), details.more p, #risks p, #suggestions p, #notread p",
+    ".card p:not(.note, .na, .without, .guard), details.more p, #risks p, #overcomplication p, #overengineering p, #suggestions p, #notread p",
     main,
   )) {
     const text = paragraph.textContent;

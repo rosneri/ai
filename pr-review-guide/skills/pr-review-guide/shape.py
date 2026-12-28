@@ -19,7 +19,7 @@ NEEDS = {
     "documents": ALWAYS | {"why", "risks", "rcomments"},
     "removal": ALWAYS | {"why", "risks", "rcomments", "impact", "api"},
     "full": ALWAYS
-    | {"why", "risks", "rcomments", "impact", "lesson", "story", "technical", "journey", "arch", "data", "modules", "api"},
+    | {"why", "risks", "overcomplication", "overengineering", "rcomments", "impact", "lesson", "story", "technical", "journey", "arch", "data", "modules", "api"},
 }
 
 

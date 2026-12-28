@@ -1,5 +1,13 @@
 # Changes
 
+## 0.9.0
+
+- A guide looks hard at a function that the pull request reuses for another flow: whether both flows need it for the same reason,
+  what the new flow gets that was meant for the old one, and whether it now asks who calls it. Mixed concerns stand in What matters,
+  with another way to write it.
+- Two new parts, **Overcomplication** and **Overengineering**: what is done in a harder way than it needs, and what is built for a
+  need that is not there, each with the smaller form. A guide that finds none says what it looked at.
+
 ## 0.8.1
 
 What the first tests on a Mac, in Firefox and in Safari's engine found.

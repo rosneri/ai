@@ -29,6 +29,8 @@ SECTIONS = {
     "files": "The files, in reading order",
     "impact": "Change impact and risk",
     "risks": "Risks and open questions",
+    "overcomplication": "Overcomplication",
+    "overengineering": "Overengineering",
     "rcomments": "Reviewer comments",
     "suggestions": "Suggestions",
     "missing": "What is missing",
@@ -448,7 +450,7 @@ class Builder:
         basis = Node("p", {"class": "basis"}, sure)
         for place in places:
             basis.add(" ", self.link(place))
-        if section != "rcomments" and section != "suggestions":
+        if section not in ("overcomplication", "overengineering", "rcomments", "suggestions"):
             self.tests(source, risk, basis, words)
         attrs = {"class": "card", "data-risk": risk}
         for name in ("data-settled", "data-node"):
