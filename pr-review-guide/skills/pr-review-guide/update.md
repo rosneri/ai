@@ -16,7 +16,8 @@ that says the same thing looks new for no reason.
 4. Add items for what is new. A new file needs its row, or its article when it must be read closely.
 5. An item that was fixed or answered stays, with `data-settled="Fixed in a1b2c3d: the wait has a limit now."`
    Do not delete it. An item that was settled in an earlier version can go. This holds for What matters and Risks. Steps of the
-   paths, impact rows and suggestions can go when they are not true or not needed any more.
+   paths, impact rows, suggestions and the cases in Overcomplication and
+   Overengineering can go when they are not true or not needed any more.
    When its code is gone too, make it a `guess` without `data-at` and `<pre>`, or name the old lines with `old:`.
 6. Keep the `id` on each item, also when you change its title. Marks and questions hang on it.
 7. Keep Suggestions, unless the user asked for a new code review. Settle the ones that were done. A comment that its author deleted

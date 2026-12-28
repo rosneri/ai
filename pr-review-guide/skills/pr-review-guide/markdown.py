@@ -51,7 +51,7 @@ def as_shown(main: Node) -> None:
     ids = {node.get("id") for node in main.walk()}
     parts = [node for node in main.walk() if node.tag == "details" and has(node, "sec") or has(node, "walk")]
     for part in parts:
-        if part.get("id") in ("matters", "risks", "suggestions") or has(part, "part"):
+        if part.get("id") in ("matters", "risks", "overcomplication", "overengineering", "suggestions") or has(part, "part"):
             in_order(part, lambda node: has(node, "card") and not has(node, "file"))
         rows = [node for node in part.walk() if node.tag == "tr" and node.nodes("td")] if part.get("id") == "impact" else []
         for parent in [node for node in part.walk() if part.get("id") == "impact" and any(row in node.children for row in rows)]:

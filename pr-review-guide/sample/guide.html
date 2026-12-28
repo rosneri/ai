@@ -1,8 +1,8 @@
 <!doctype html>
-<html lang="en" data-prg-chrome="5b5c51c05a74" data-prg-lib="../skills/pr-review-guide/vendor/" data-prg-version="0.8.1">
+<html lang="en" data-prg-chrome="2764acfa2571" data-prg-lib="../skills/pr-review-guide/vendor/" data-prg-version="0.9.0">
   <head>
     <meta charset="utf-8" />
-    <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-Tlo2uT8aOZzBtDylvxfOSPVYL6ubfp1guoKfuljABDc=' 'sha256-7eT70vjKWWEHVf8JP0nDcz20snoSQ6PVc1dea8A7zyY=' 'sha256-jJji3IV1IfXBbUgtwcGnp771t0G1zDdvvLAjs1k+l/U=' 'sha256-E16SBdnbmp6coPEOKvCUmKeB3r0eI0kiaFQPHY+/4Ek=' 'sha256-pRRSrxNy/AwG0DJ3SYIaBKMesG2nIgvn4iOugBBp2K0=' 'sha256-kxztD8DP6qdHKF3+0F5h5IllyBRLJl/9B/j6Q6/+Gjg=' 'sha256-mpPdX4HFx92jY5ijjiLNRR3l2Y32JpqbWmebKWa/Eg0=' 'sha256-lNyxYePYMN0PaEkiixweYkSV9IUZdjiTQJnV4e4AsrI=' 'sha256-QqUi9mbxLcpI8HDugt+KtwflR2NWEmSTskcoBboV5Og=' 'sha256-sklgLW955nxrdQV587SV5WE5X4bGK/FvviWv1HBlaXs=' 'sha256-QduYLX2Qf/k30BchINHPAIVQfNB53sL825vRoks4dXk=' 'sha256-gYgpEV2rk8j5ctNYw2HL5mp1CARNmOaCzGJI7Zzw+eY=' 'sha256-3aZXU+mhRU0vohJ836hJV312Gah6sa96dMh065IcHpE=' 'sha256-ekmBqnjepYm0i2fyi5wTp7I7zsExhMvU+kXtpkX7Omc=' 'sha256-bvsoYGv0yagA3eW2twQDiwNZyv/Z4NZZtB+Dta6EIxQ=' 'strict-dynamic'; style-src 'unsafe-inline'; img-src data:; font-src data:; connect-src 'none'; base-uri 'none'; form-action 'none'" />
+    <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-Tlo2uT8aOZzBtDylvxfOSPVYL6ubfp1guoKfuljABDc=' 'sha256-7eT70vjKWWEHVf8JP0nDcz20snoSQ6PVc1dea8A7zyY=' 'sha256-jJji3IV1IfXBbUgtwcGnp771t0G1zDdvvLAjs1k+l/U=' 'sha256-RLch8VHhZDmS7voNdtYghZOm7f9dhdQwlYOkDnYDUOY=' 'sha256-pRRSrxNy/AwG0DJ3SYIaBKMesG2nIgvn4iOugBBp2K0=' 'sha256-kxztD8DP6qdHKF3+0F5h5IllyBRLJl/9B/j6Q6/+Gjg=' 'sha256-mpPdX4HFx92jY5ijjiLNRR3l2Y32JpqbWmebKWa/Eg0=' 'sha256-lNyxYePYMN0PaEkiixweYkSV9IUZdjiTQJnV4e4AsrI=' 'sha256-QqUi9mbxLcpI8HDugt+KtwflR2NWEmSTskcoBboV5Og=' 'sha256-sklgLW955nxrdQV587SV5WE5X4bGK/FvviWv1HBlaXs=' 'sha256-QduYLX2Qf/k30BchINHPAIVQfNB53sL825vRoks4dXk=' 'sha256-gYgpEV2rk8j5ctNYw2HL5mp1CARNmOaCzGJI7Zzw+eY=' 'sha256-3aZXU+mhRU0vohJ836hJV312Gah6sa96dMh065IcHpE=' 'sha256-ekmBqnjepYm0i2fyi5wTp7I7zsExhMvU+kXtpkX7Omc=' 'sha256-bvsoYGv0yagA3eW2twQDiwNZyv/Z4NZZtB+Dta6EIxQ=' 'strict-dynamic'; style-src 'unsafe-inline'; img-src data:; font-src data:; connect-src 'none'; base-uri 'none'; form-action 'none'" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <title>Review guide: Update chosen proofs or variations in an existing player</title>
 <script>
@@ -3223,6 +3223,8 @@ window.prg = (() => {
     "#matters > .card",
     ".part > .card:not(.file)",
     "#risks > .card",
+    "#overcomplication > .card",
+    "#overengineering > .card",
     "#suggestions > .card",
     "#impact table tr:not(:first-child)",
     "#impact .jump",
@@ -3289,7 +3291,7 @@ window.prg = (() => {
   if (!document.getElementById("start")) {
     firstScreen();
     const ORDER =
-      "matters files impact risks rcomments suggestions notread why journey arch data modules api".split(
+      "matters files impact risks overcomplication overengineering rcomments suggestions notread why journey arch data modules api".split(
         " ",
       );
     const place = (section) => ORDER.indexOf(section.id) + 1 || ORDER.length + 1;
@@ -3385,7 +3387,7 @@ window.prg = (() => {
 
   // A long paragraph becomes bullets, one sentence each.
   for (const paragraph of all(
-    ".card p:not(.note, .na, .without, .guard), details.more p, #risks p, #suggestions p, #notread p",
+    ".card p:not(.note, .na, .without, .guard), details.more p, #risks p, #overcomplication p, #overengineering p, #suggestions p, #notread p",
     main,
   )) {
     const text = paragraph.textContent;

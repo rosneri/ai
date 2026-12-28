@@ -47,7 +47,8 @@ them, point at them, and draw the shape of the change. Say of the rest that it c
   inference. When you are not sure, it is an inference.
 - **Importance over completeness.** What you did not read goes in What is missing. Do not inflate a small PR.
 - **Say a thing once.** One item explains a risk. Every other place names it and links to it.
-- **No bug list**, no nits and no verdict, unless the user asks for suggestions.
+- **No bug list**, no nits and no verdict, unless the user asks for suggestions. The parts Overcomplication and Overengineering
+  belong to every full guide: they are about the size of the design, not about bugs or style.
 - Do not ask questions along the way. Choose, and say what you chose.
 
 The tools need Python 3.9, git, and `gh` for GitHub. They stand next to this file: call them with that folder in front. A Chrome, Edge or
