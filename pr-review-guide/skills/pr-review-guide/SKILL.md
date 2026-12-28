@@ -83,7 +83,7 @@ Use the commands that start.py printed. Intent first: description, commits, comm
 when a read-only tool can open it. Then the change, **with the code around it**.
 
 - Shape `short`: the changed functions, their callers and their tests are enough, and
-  what the new code relies on. Do not read further.
+  what the new code relies on. Do not read further, except for the old callers of a function that now serves another flow (below).
 - Otherwise read the changed source files whole, one or two at a time, because long output is cut. For a small change in a very large file, read the
   function around it and what that function uses. Then read up to 10 callers and 10 tests, chosen by what you flag.
 - Find the entry points, what moved between layers, changes to schemas and contracts, and decisions
@@ -99,6 +99,25 @@ when a read-only tool can open it. Then the change, **with the code around it**.
 - Compare the description, and the ticket, with what the code does. Differences go in What is missing.
 - Very large PR (over 100 files or 5000 lines): work from the file list and the riskiest files, and mark the
   rows of what you left out with `data-unread`. Never pretend to cover all of it.
+
+### A function that now serves another flow
+
+Look hard at every function that was there before the PR and now serves one more flow: a call to it from a new place with another
+purpose, or a new parameter, flag or branch in it for a new caller. A short diff can hide this: the function itself may be unchanged.
+Search for its callers, and read the function and the old callers. Then ask:
+
+- **Same reason?** Do both flows need this for the same reason, and will a rule change for one be right for the other? Code that only
+  looks alike is two concerns.
+- **What comes along?** What it writes, sends, logs, checks, fills in by default and throws was chosen for the old flow. Which of that is
+  wrong or missing in the new one?
+- **Does it ask who calls?** A flag, a mode, a test on a type or an optional argument that switches behavior, or a name of one feature
+  inside shared code, is a sign of mixed concerns.
+- **What can break later?** Which change for one flow would change the other without anybody noticing, and which test would show it?
+
+When it mixes concerns, make it an item in matters: kind Architecture, or Risk when one of the flows gets a wrong effect now. Name both
+flows and what does not belong to both, and the alternative with its cost: most often the shared step on its own, with one function for
+each flow around it. That it mixes concerns is your judgment, so mark the title `guess`, and the bullets that the lines prove `seen`.
+When the reuse is sound, make no item for it: say why in its impact row, or in the note on its file.
 
 ## 3. Write the draft
 
