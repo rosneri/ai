@@ -1,11 +1,12 @@
 ---
 name: install-proof-recipe
-description: Set proof-recipe up for a web project and record its first proof, a page that shows a user flow working. Use when asked to install, add or set up proof-recipe or "prove it" video proofs.
+description: Set proof-recipe up for a web project and record its first proof, a page that shows a user flow working. Use when asked to install, add or set up proof-recipe or "prove it" video proofs, or to show a proof as an artifact.
 ---
 
 # Set up proof-recipe and make a first proof
 
 proof-recipe records a user flow in a real browser and makes one page of it: the recording, the steps and the checks.
+The page can also be made as one self-contained file for a claude.ai artifact (`proof-recipe artifact`, in "Hand over").
 At the end of this the person has a proof of their own app open, and knows the one command that makes another.
 
 ## 1. Look first
@@ -69,6 +70,9 @@ Put what nobody may see (keys, balances, other people's details) in `mask`, in t
 
 - Open `proof/out/<run>/index.html`, and read "What the file carries". When it says "Not safe to send", mask what was
   found and record again.
+- To show a proof as a claude.ai artifact, or to hand it to anything that takes one HTML file:
+  `npx proof-recipe artifact <run folder>` writes `artifact.html` with the recordings inside it (base64). Publish that
+  file as it is, private, and give the link. `--flow <name>` takes one proof when the page is over an artifact's 16 MB.
 - Paste `node_modules/proof-recipe/docs/agent-instructions.md` into the project's `AGENTS.md` or `CLAUDE.md`, so that
   later sessions know how to prove something.
 - Tell the person where the proofs are, the command, the variables to set, and what is stubbed or left out. Reply from
