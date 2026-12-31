@@ -85,6 +85,11 @@
       "description": "Finds the rules that must always be true in a part of a system, runs the real code on every combination of chosen values, and shows each case that breaks a rule on a page from a fixed template. It also renders a visual component in each of its options and checks how it looks. It can also write the rules as regular tests that run with Bun."
     },
     {
+      "name": "streamline",
+      "source": "./streamline",
+      "description": "Finds special cases, duplicates and drift from the normal way in a feature, flow, screen or plan, and reshapes them into one rule."
+    },
+    {
       "name": "tdd",
       "source": "./tdd",
       "description": "Test-driven development loop with a human gate. Writes the test cases first as a plain-language list, stops for your confirmation or edits, asks about anything uncertain, then writes the test bodies, runs them to confirm RED, implements the task, and runs again to confirm GREEN."
