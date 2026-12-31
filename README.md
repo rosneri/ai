@@ -19,7 +19,6 @@ package: the root `package.json` maps `./*/skills` into `pi.skills`, so every pl
 
 ```bash
 prime-agent package install git:github.com/rosneri/ai
-prime-agent package install git:github.com/rosneri/ai@v1   # pin a tag
 prime-agent -e git:github.com/rosneri/ai                   # try it for one run
 ```
 
