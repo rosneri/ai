@@ -1,0 +1,8 @@
+{
+  "name": "streamline",
+  "description": "Finds special cases, duplicates and drift from the normal way in a feature, flow, screen or plan, and reshapes them into one rule.",
+  "version": "0.1.0",
+  "author": {
+    "name": "rosneri"
+  }
+}
